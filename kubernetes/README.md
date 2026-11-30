@@ -307,8 +307,9 @@ error 2 with no report. All container groups are checked, and invalid pod values
 are rejected even when overridden. Missing/null values retain the existing
 baseline findings; this is not a complete Kubernetes schema validator.
 
-Regular, init, and ephemeral containers are checked individually. Container
-runAsNonRoot, runAsUser, and seccomp settings override pod-level values; an
+Regular, init, and ephemeral containers are checked individually. Non-null
+container runAsNonRoot, runAsUser, runAsGroup, and seccomp settings override
+pod-level values; missing or null values inherit the pod setting. An
 unsafe sidecar cannot be hidden by a safe container. Each finding names the
 kind, namespace, workload, container group, and container where applicable.
 
