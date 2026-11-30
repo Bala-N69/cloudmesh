@@ -35,9 +35,9 @@ class TestSeccompValidation(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "seccompProfile"):
                         scan_kubernetes(workload)
 
-    def test_valid_shapes_keep_existing_findings(self):
+    def test_valid_shapes_use_effective_profile(self):
         context = self.workload["spec"]["template"]["spec"]["containers"][0]["securityContext"]
-        for profile, count in [(None, 1), ({}, 1), ({"type": None}, 1),
+        for profile, count in [(None, 0), ({}, 1), ({"type": None}, 1),
                                ({"type": "Unconfined"}, 1), ({"type": "unknown"}, 1),
                                ({"type": "RuntimeDefault"}, 0),
                                ({"type": "Localhost", "localhostProfile": "example.json"}, 0)]:

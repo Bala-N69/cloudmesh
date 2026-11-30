@@ -454,7 +454,10 @@ def scan_kubernetes(document):
                     add("HIGH", target, "Container uses an unmasked /proc mount; review host process exposure.")
                 if security.get("allowPrivilegeEscalation") is not False:
                     add("HIGH", target, "Container does not explicitly disable privilege escalation.")
-                if security.get("runAsNonRoot", pod_security.get("runAsNonRoot")) is not True:
+                run_as_non_root = security.get("runAsNonRoot")
+                if run_as_non_root is None:
+                    run_as_non_root = pod_security.get("runAsNonRoot")
+                if run_as_non_root is not True:
                     add("HIGH", target, "Container does not enforce runAsNonRoot.")
                 run_as_user = security.get("runAsUser")
                 if run_as_user is None:
@@ -483,7 +486,10 @@ def scan_kubernetes(document):
                     add("MEDIUM", target, "Container does not drop ALL Linux capabilities.")
                 if capabilities.get("add"):
                     add("MEDIUM", target, "Container adds Linux capabilities; review necessity.")
-                seccomp = security.get("seccompProfile", pod_security.get("seccompProfile")) or {}
+                seccomp = security.get("seccompProfile")
+                if seccomp is None:
+                    seccomp = pod_security.get("seccompProfile")
+                seccomp = seccomp or {}
                 if seccomp.get("type") not in {"RuntimeDefault", "Localhost"}:
                     add("MEDIUM", target, "Container has no restricted seccomp profile.")
 
