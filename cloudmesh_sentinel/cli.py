@@ -413,6 +413,13 @@ def scan_kubernetes(document):
         validate_seccomp_profile(pod_security)
         validate_boolean_fields(pod_security, ["runAsNonRoot"])
         validate_user_id(pod_security)
+        supplemental_groups = pod_security.get("supplementalGroups")
+        if supplemental_groups is not None:
+            if (not isinstance(supplemental_groups, list)
+                    or any(type(group_id) is not int or group_id < 0 for group_id in supplemental_groups)):
+                raise ValueError("supplementalGroups must be a list of non-negative integers")
+            if 0 in supplemental_groups:
+                add("MEDIUM", address, "Pod explicitly includes root supplemental GID 0; review group-owned file access.")
         containers = spec.get("containers")
         if not isinstance(containers, list) or not containers:
             raise ValueError("Pod spec requires a nonempty containers list")
