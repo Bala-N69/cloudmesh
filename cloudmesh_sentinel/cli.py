@@ -413,6 +413,12 @@ def scan_kubernetes(document):
         validate_seccomp_profile(pod_security)
         validate_boolean_fields(pod_security, ["runAsNonRoot"])
         validate_user_id(pod_security)
+        fs_group = pod_security.get("fsGroup")
+        if fs_group is not None:
+            if type(fs_group) is not int or fs_group < 0:
+                raise ValueError("fsGroup must be a non-negative integer")
+            if fs_group == 0:
+                add("MEDIUM", address, "Pod explicitly selects root fsGroup 0; review volume file access.")
         supplemental_groups = pod_security.get("supplementalGroups")
         if supplemental_groups is not None:
             if (not isinstance(supplemental_groups, list)
