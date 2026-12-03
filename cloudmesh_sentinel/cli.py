@@ -497,7 +497,10 @@ def scan_kubernetes(document):
                         raise ValueError(f"Container capabilities.{field} must be a list of strings")
                 if "ALL" not in (capabilities.get("drop") or []):
                     add("MEDIUM", target, "Container does not drop ALL Linux capabilities.")
-                if capabilities.get("add"):
+                added_capabilities = capabilities.get("add") or []
+                if "SYS_ADMIN" in added_capabilities:
+                    add("HIGH", target, "Container adds SYS_ADMIN capability; review broad system privileges.")
+                elif added_capabilities:
                     add("MEDIUM", target, "Container adds Linux capabilities; review necessity.")
                 seccomp = security.get("seccompProfile")
                 if seccomp is None:
