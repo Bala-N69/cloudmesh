@@ -286,12 +286,19 @@ Explicit `fsGroup: 0` produces one MEDIUM pod finding because it can grant
 root-group access to mounted volume files. Missing or null values are not
 inferred. The scanner does not inspect actual volume ownership or permissions.
 
-HIGH findings cover host network/PID/IPC access, hostPath volumes, hostPort bindings, privileged
-containers, privilege escalation not explicitly disabled, missing/false
-runAsNonRoot, and explicit root UID 0. MEDIUM findings cover token mounting not
-explicitly disabled in the pod, writable container roots, missing ALL capability
-drop, added capabilities, explicit root primary/supplemental GID or fsGroup 0, and
+HIGH findings cover host network/PID/IPC access, hostPath volumes, hostPort
+bindings, privileged containers, privilege escalation not explicitly disabled,
+missing/false runAsNonRoot, explicit root UID 0, and added `SYS_ADMIN`.
+MEDIUM findings cover token mounting not explicitly disabled in the pod,
+writable container roots, missing ALL capability drop, other added
+capabilities, explicit root primary/supplemental GID or fsGroup 0, and
 missing/unconfined seccomp profiles.
+
+Adding `SYS_ADMIN` is a HIGH finding, not the ordinary MEDIUM added-capability
+finding. This broad Linux capability can enable system administration actions;
+the scanner reports one finding per affected container (including init and
+ephemeral containers). Other added capabilities retain the MEDIUM review signal.
+This is not a complete implementation of Kubernetes Pod Security Standards.
 
 Pod and container `securityContext` values must be JSON objects when non-null.
 Arrays (including empty arrays), booleans, numbers, and strings cause input
