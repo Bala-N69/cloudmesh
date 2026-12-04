@@ -330,9 +330,10 @@ def validate_user_id(context):
 
 
 def scan_kubernetes(document):
-    """Inspect Linux workloads and Services without contacting a cluster."""
+    """Inspect Linux workloads, Services, and NetworkPolicies offline."""
     findings = []
-    supported = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "ReplicaSet", "Service"}
+    supported = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "ReplicaSet",
+                 "Service", "NetworkPolicy"}
 
     def inspect(resource):
         if not isinstance(resource, dict):
@@ -346,7 +347,7 @@ def scan_kubernetes(document):
                 inspect(item)
             return
         if kind not in supported:
-            raise ValueError("Unsupported Kubernetes kind; supply supported workloads or Services only")
+            raise ValueError("Unsupported Kubernetes kind; supply supported workloads, Services, or NetworkPolicies only")
         metadata = resource.get("metadata") or {}
         if not isinstance(metadata, dict):
             raise ValueError("Kubernetes metadata must be an object")
@@ -355,6 +356,44 @@ def scan_kubernetes(document):
             raise ValueError("Kubernetes resource requires metadata.name")
         address = f"{kind}/{metadata.get('namespace', 'default')}/{name}"
         spec = resource.get("spec")
+        if kind == "NetworkPolicy":
+            if not isinstance(spec, dict):
+                raise ValueError("NetworkPolicy spec must be an object")
+            selector = spec.get("podSelector")
+            if selector is not None and not isinstance(selector, dict):
+                raise ValueError("NetworkPolicy podSelector must be an object")
+            policy_types = spec.get("policyTypes")
+            if policy_types is not None and (not isinstance(policy_types, list) or not policy_types
+                                             or any(not isinstance(value, str)
+                                                    or value not in ("Ingress", "Egress") for value in policy_types)
+                                             or len(set(policy_types)) != len(policy_types)):
+                raise ValueError("NetworkPolicy policyTypes must contain unique Ingress/Egress values")
+            rules_by_direction = {}
+            for direction in ("Ingress", "Egress"):
+                rules = spec.get(direction.lower())
+                if rules is not None and (not isinstance(rules, list)
+                                          or not all(isinstance(rule, dict) for rule in rules)):
+                    raise ValueError(f"NetworkPolicy {direction.lower()} must be a list of objects")
+                rules_by_direction[direction] = rules or []
+            effective_types = policy_types or (["Ingress", "Egress"] if rules_by_direction["Egress"] else ["Ingress"])
+            for direction in ("Ingress", "Egress"):
+                peer_field = "from" if direction == "Ingress" else "to"
+                for index, rule in enumerate(rules_by_direction[direction], 1):
+                    peers = rule.get(peer_field)
+                    ports = rule.get("ports")
+                    if peers is not None and (not isinstance(peers, list)
+                                              or not all(isinstance(peer, dict) for peer in peers)):
+                        raise ValueError(f"NetworkPolicy {peer_field} must be a list of objects")
+                    if ports is not None and (not isinstance(ports, list)
+                                              or not all(isinstance(port, dict) for port in ports)):
+                        raise ValueError("NetworkPolicy ports must be a list of objects")
+                    if direction in effective_types and not peers:
+                        all_ports = not ports or any(port.get("port") is None for port in ports)
+                        severity = "HIGH" if all_ports else "MEDIUM"
+                        scope = "all port numbers" if all_ports else "specified ports"
+                        findings.append((severity, address,
+                                         f"NetworkPolicy {direction.lower()} rule {index} allows any {peer_field} on {scope}; review traffic scope."))
+            return
         if kind == "Service":
             if not isinstance(spec, dict):
                 raise ValueError("Service spec must be an object")
@@ -627,11 +666,11 @@ def sarif_report(reports, fail_on="none", source_root=None):
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Scan Terraform plan or Kubernetes workload JSON for infrastructure risks."
+        description="Scan Terraform plan or Kubernetes resource JSON for infrastructure risks."
     )
-    parser.add_argument("plan", type=Path, help="Path to Terraform plan or Kubernetes workload JSON")
+    parser.add_argument("plan", type=Path, help="Path to Terraform plan or Kubernetes resource JSON")
     parser.add_argument("--input-kind", choices=("terraform", "kubernetes"), default="terraform",
-                        help="Input format (default: terraform); Kubernetes requires workload JSON")
+                        help="Input format (default: terraform); Kubernetes requires resource JSON")
     parser.add_argument("--format", choices=("text", "json", "markdown", "sarif"), default="text")
     parser.add_argument("--source-root", type=Path, help="Emit SARIF paths relative to this directory")
     parser.add_argument("--fail-on", choices=("none", "medium", "high"), default="none",

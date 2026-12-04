@@ -3,6 +3,8 @@
 The workflow runs scanner tests, container integration tests, Kubernetes manifest
 validation, and Python security analysis. It runs on main-branch pushes, pull
 requests targeting main, manual dispatch, and the daily schedule.
+The scanner job also verifies that the bundled default-deny NetworkPolicy JSON
+has no findings; unit tests exercise permissive NetworkPolicy rules.
 
 ## Pull request security scan
 

@@ -3,7 +3,7 @@
 Find risky infrastructure settings before deployment.
 
 CloudMesh Sentinel is a lightweight Python CLI for reviewing GCP Terraform plans
-and Kubernetes workload JSON. It highlights public access, excessive permissions,
+and Kubernetes resource JSON. It highlights public access, excessive permissions,
 and container security gaps so you can investigate them before applying changes.
 
 Use the included examples to learn what risky configurations look like, generate
@@ -131,6 +131,7 @@ numeric validation.
 - Kubernetes container privilege settings, host access, and hardening gaps
 - Kubernetes containers binding host ports, including init and ephemeral containers
 - Kubernetes Services requesting LoadBalancers, node ports, or external IP routes
+- Kubernetes NetworkPolicy rules allowing traffic from any source or to any destination
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
 - Resources scheduled for replacement
@@ -228,11 +229,12 @@ raw plan is omitted. See [reporting examples](docs/reports.md).
 
 ## Kubernetes lab
 
-Sentinel checks individual Kubernetes workloads and Services from JSON:
+Sentinel checks individual Kubernetes workloads, Services, and NetworkPolicies from JSON:
 
 ```bash
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-safe.json --input-kind kubernetes --fail-on medium
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes --format markdown --fail-on high
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-networkpolicy-safe.json --input-kind kubernetes --fail-on medium
 ```
 
 It checks regular, init, and ephemeral containers separately, including pod-level

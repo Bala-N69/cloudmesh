@@ -207,12 +207,14 @@ To review several workloads alongside GCP plans, use the [batch scanner](../docs
 Each Kubernetes entry explicitly declares `"kind": "kubernetes"`; reports retain
 the source file and container address, with one severity gate across the batch.
 
-Sentinel can inspect workload and Service JSON offline, without kubectl or a cluster:
+Sentinel can inspect workload, Service, and NetworkPolicy JSON offline, without
+kubectl or a cluster:
 
 ```bash
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-safe.json --input-kind kubernetes --fail-on medium
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes --format markdown --fail-on high
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-hostport-risky.json --input-kind kubernetes --fail-on high
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-networkpolicy-safe.json --input-kind kubernetes --fail-on medium
 ```
 
 The safe fixture returns zero findings. The risky fixture returns HIGH and
@@ -230,11 +232,27 @@ hostPort does not produce this finding. Malformed supplied values cause input
 error 2 with no partial report in single or batch scans.
 
 Supported inputs are a single Pod, Deployment, StatefulSet, DaemonSet,
-ReplicaSet, Job, CronJob, or Service, or a Kubernetes `List` of these resources. Supply
+ReplicaSet, Job, CronJob, Service, or NetworkPolicy, or a Kubernetes `List` of these resources. Supply
 JSON explicitly with `--input-kind kubernetes`; YAML parsing is not included.
 Unsupported kinds, empty Lists, Windows workloads, and missing container lists
 produce an input error (exit 2), preventing an unsupported file from appearing
 to pass. This is not a complete Kubernetes schema validator.
+
+For NetworkPolicies, the scanner checks rules for an empty or missing `from`
+(ingress) or `to` (egress) list, which permits any source or destination for
+that rule. A rule with no `ports` list, or a port entry without `port`, is
+HIGH because it covers all port numbers (though `protocol` may still narrow
+traffic). A rule limited to specified ports is MEDIUM. An empty
+`ingress`/`egress` rule list is not an allow rule,
+so the bundled default-deny example has zero findings. Omitted `policyTypes`
+defaults to Ingress and also Egress when egress rules exist. Malformed rule,
+peer-list, port-list, top-level selector, or policy-type shapes fail the entire
+scan with exit 2. Nested peer selectors and port values are not fully validated.
+The scanner does not combine multiple policies, resolve selectors or CIDRs,
+check CNI enforcement, or prove actual network reachability. A clean result
+does not establish that traffic is restricted. Risky policy inputs are built
+in tests, not committed as deployable examples. See the
+[Kubernetes NetworkPolicy guide](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
 
 For Services, the scanner separately flags `LoadBalancer`, `NodePort` (or an
 explicit nonzero `nodePort`), and nonempty `externalIPs` as HIGH review signals.
