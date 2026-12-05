@@ -207,7 +207,7 @@ To review several workloads alongside GCP plans, use the [batch scanner](../docs
 Each Kubernetes entry explicitly declares `"kind": "kubernetes"`; reports retain
 the source file and container address, with one severity gate across the batch.
 
-Sentinel can inspect workload, Service, and NetworkPolicy JSON offline, without
+Sentinel can inspect workload, Service, NetworkPolicy, and RBAC JSON offline, without
 kubectl or a cluster:
 
 ```bash
@@ -215,6 +215,7 @@ python3 cloudmesh_sentinel/cli.py examples/kubernetes-safe.json --input-kind kub
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes --format markdown --fail-on high
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-hostport-risky.json --input-kind kubernetes --fail-on high
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-networkpolicy-safe.json --input-kind kubernetes --fail-on medium
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-rbac-safe.json --input-kind kubernetes --fail-on medium
 ```
 
 The safe fixture returns zero findings. The risky fixture returns HIGH and
@@ -232,11 +233,27 @@ hostPort does not produce this finding. Malformed supplied values cause input
 error 2 with no partial report in single or batch scans.
 
 Supported inputs are a single Pod, Deployment, StatefulSet, DaemonSet,
-ReplicaSet, Job, CronJob, Service, or NetworkPolicy, or a Kubernetes `List` of these resources. Supply
+ReplicaSet, Job, CronJob, Service, NetworkPolicy, Role, ClusterRole, RoleBinding,
+or ClusterRoleBinding, or a Kubernetes `List` of these resources. Supply
 JSON explicitly with `--input-kind kubernetes`; YAML parsing is not included.
 Unsupported kinds, empty Lists, Windows workloads, and missing container lists
 produce an input error (exit 2), preventing an unsupported file from appearing
 to pass. This is not a complete Kubernetes schema validator.
+
+For RBAC Roles and ClusterRoles, the scanner reports one HIGH finding for a
+rule with wildcard verbs and resources, or for read permission (`get`, `list`,
+`watch`, or `*`) on core API Secrets, including wildcard core resources.
+Other wildcard verb or resource rules are MEDIUM. For RoleBindings and
+ClusterRoleBindings with subjects, referencing the built-in `cluster-admin`
+ClusterRole is HIGH; a RoleBinding grants it only within its namespace, while
+a ClusterRoleBinding grants it cluster-wide. The bundled pod-reader Role is a
+safe example. Risky examples are constructed in tests, not committed as
+deployable manifests. Malformed rule and binding shapes fail with exit 2 and
+no partial report. These checks inspect definitions and references only:
+they do not resolve other bindings, aggregated ClusterRoles, effective subject
+permissions, admission policy, or a live cluster. A Role finding does not
+prove the permissions have been granted. See the
+[Kubernetes RBAC guide](https://kubernetes.io/docs/reference/access-authn-authz/rbac/).
 
 For NetworkPolicies, the scanner checks rules for an empty or missing `from`
 (ingress) or `to` (egress) list, which permits any source or destination for
@@ -353,7 +370,7 @@ kind, namespace, workload, container group, and container where applicable.
 This is CloudMesh's conservative Linux baseline, not a complete Pod Security
 Standards implementation. Token findings do not resolve ServiceAccount defaults;
 Localhost seccomp profiles are accepted without checking node files. Admission
-mutation, actual image users, networking reachability, RBAC, and runtime behavior
+mutation, actual image users, networking reachability, effective RBAC, and runtime behavior
 are not evaluated. Existing text-based Kustomize validation remains separate.
 The JSON scanner does not automatically scan the YAML lab manifests.
 

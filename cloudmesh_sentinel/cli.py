@@ -329,11 +329,62 @@ def validate_user_id(context):
             raise ValueError(f"{field} must be a non-negative integer")
 
 
+def scan_kubernetes_rbac(resource, address):
+    """Review explicit RBAC permissions without resolving effective access."""
+    findings = []
+    kind = resource["kind"]
+    if kind in {"Role", "ClusterRole"}:
+        rules = object_list(resource.get("rules"), "RBAC rules")
+        for index, rule in enumerate(rules, 1):
+            for field in ("apiGroups", "resources", "resourceNames", "nonResourceURLs"):
+                value = rule.get(field)
+                if value is not None and (not isinstance(value, list)
+                                          or not all(isinstance(item, str) for item in value)):
+                    raise ValueError(f"RBAC {field} must be a list of strings")
+            verbs = rule.get("verbs")
+            if not isinstance(verbs, list) or not verbs or not all(isinstance(verb, str) for verb in verbs):
+                raise ValueError("RBAC verbs must be a nonempty list of strings")
+            resources = rule.get("resources") or []
+            wildcard_verbs = "*" in verbs
+            wildcard_resources = "*" in resources
+            api_groups = rule.get("apiGroups") or []
+            reads_secrets = (any(group in {"", "*"} for group in api_groups)
+                             and ("secrets" in resources or wildcard_resources)
+                             and any(verb in {"get", "list", "watch", "*"} for verb in verbs))
+            if wildcard_verbs and wildcard_resources:
+                findings.append(("HIGH", address, f"RBAC rule {index} grants wildcard verbs and resources."))
+            elif reads_secrets:
+                findings.append(("HIGH", address, f"RBAC rule {index} permits reading Secrets; review sensitive data access."))
+            elif wildcard_verbs or wildcard_resources:
+                scope = "verbs" if wildcard_verbs else "resources"
+                findings.append(("MEDIUM", address, f"RBAC rule {index} grants wildcard {scope}; review scope."))
+    else:
+        role_ref = resource.get("roleRef")
+        if not isinstance(role_ref, dict) or role_ref.get("kind") not in ("Role", "ClusterRole"):
+            raise ValueError("RBAC roleRef must name a Role or ClusterRole")
+        if role_ref.get("apiGroup") != "rbac.authorization.k8s.io":
+            raise ValueError("RBAC roleRef.apiGroup must be rbac.authorization.k8s.io")
+        role_name = role_ref.get("name")
+        if not isinstance(role_name, str) or not role_name:
+            raise ValueError("RBAC roleRef.name must be a nonempty string")
+        if kind == "ClusterRoleBinding" and role_ref["kind"] != "ClusterRole":
+            raise ValueError("ClusterRoleBinding must reference a ClusterRole")
+        subjects = object_list(resource.get("subjects"), "RBAC subjects")
+        for subject in subjects:
+            if (subject.get("kind") not in ("User", "Group", "ServiceAccount")
+                    or not isinstance(subject.get("name"), str) or not subject["name"]):
+                raise ValueError("RBAC subjects require a kind and nonempty name")
+        if subjects and role_ref["kind"] == "ClusterRole" and role_name == "cluster-admin":
+            scope = "cluster-wide" if kind == "ClusterRoleBinding" else "within the binding namespace"
+            findings.append(("HIGH", address, f"RBAC binding grants cluster-admin {scope}; review subjects."))
+    return findings
+
+
 def scan_kubernetes(document):
-    """Inspect Linux workloads, Services, and NetworkPolicies offline."""
+    """Inspect Linux workloads, Services, NetworkPolicies, and RBAC offline."""
     findings = []
     supported = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "ReplicaSet",
-                 "Service", "NetworkPolicy"}
+                 "Service", "NetworkPolicy", "Role", "ClusterRole", "RoleBinding", "ClusterRoleBinding"}
 
     def inspect(resource):
         if not isinstance(resource, dict):
@@ -347,7 +398,7 @@ def scan_kubernetes(document):
                 inspect(item)
             return
         if kind not in supported:
-            raise ValueError("Unsupported Kubernetes kind; supply supported workloads, Services, or NetworkPolicies only")
+            raise ValueError("Unsupported Kubernetes kind; supply a supported workload, Service, NetworkPolicy, or RBAC resource")
         metadata = resource.get("metadata") or {}
         if not isinstance(metadata, dict):
             raise ValueError("Kubernetes metadata must be an object")
@@ -355,6 +406,11 @@ def scan_kubernetes(document):
         if not isinstance(name, str) or not name:
             raise ValueError("Kubernetes resource requires metadata.name")
         address = f"{kind}/{metadata.get('namespace', 'default')}/{name}"
+        if kind in {"Role", "ClusterRole", "RoleBinding", "ClusterRoleBinding"}:
+            if kind in {"ClusterRole", "ClusterRoleBinding"}:
+                address = f"{kind}/cluster/{name}"
+            findings.extend(scan_kubernetes_rbac(resource, address))
+            return
         spec = resource.get("spec")
         if kind == "NetworkPolicy":
             if not isinstance(spec, dict):
