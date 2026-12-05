@@ -78,6 +78,7 @@ jobs:
         run: |
           python cloudmesh_sentinel/cli.py examples/kubernetes-safe.json --input-kind kubernetes --fail-on medium
           python cloudmesh_sentinel/cli.py examples/kubernetes-networkpolicy-safe.json --input-kind kubernetes --fail-on medium
+          python cloudmesh_sentinel/cli.py examples/kubernetes-rbac-safe.json --input-kind kubernetes --fail-on medium
           status=0
           python cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes --format markdown --fail-on high || status=$?
           test "$status" -eq 1

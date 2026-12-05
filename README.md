@@ -132,6 +132,7 @@ numeric validation.
 - Kubernetes containers binding host ports, including init and ephemeral containers
 - Kubernetes Services requesting LoadBalancers, node ports, or external IP routes
 - Kubernetes NetworkPolicy rules allowing traffic from any source or to any destination
+- Kubernetes RBAC wildcard grants, Secrets read permissions, and cluster-admin bindings
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
 - Resources scheduled for replacement
@@ -229,12 +230,13 @@ raw plan is omitted. See [reporting examples](docs/reports.md).
 
 ## Kubernetes lab
 
-Sentinel checks individual Kubernetes workloads, Services, and NetworkPolicies from JSON:
+Sentinel checks individual Kubernetes workloads, Services, NetworkPolicies, and RBAC resources from JSON:
 
 ```bash
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-safe.json --input-kind kubernetes --fail-on medium
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes --format markdown --fail-on high
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-networkpolicy-safe.json --input-kind kubernetes --fail-on medium
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-rbac-safe.json --input-kind kubernetes --fail-on medium
 ```
 
 It checks regular, init, and ephemeral containers separately, including pod-level

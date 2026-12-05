@@ -5,6 +5,8 @@ validation, and Python security analysis. It runs on main-branch pushes, pull
 requests targeting main, manual dispatch, and the daily schedule.
 The scanner job also verifies that the bundled default-deny NetworkPolicy JSON
 has no findings; unit tests exercise permissive NetworkPolicy rules.
+It verifies a narrowly scoped RBAC Role example; unit tests exercise wildcard
+permissions, Secrets reads, and cluster-admin bindings.
 
 ## Pull request security scan
 
