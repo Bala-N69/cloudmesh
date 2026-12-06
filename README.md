@@ -132,7 +132,7 @@ numeric validation.
 - Kubernetes containers binding host ports, including init and ephemeral containers
 - Kubernetes Services requesting LoadBalancers, node ports, or external IP routes
 - Kubernetes NetworkPolicy rules allowing traffic from any source or to any destination
-- Kubernetes RBAC wildcard grants, Secrets read permissions, and cluster-admin bindings
+- Kubernetes RBAC wildcard grants, Secrets read permissions, privilege-delegating verbs, and cluster-admin bindings
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
 - Resources scheduled for replacement

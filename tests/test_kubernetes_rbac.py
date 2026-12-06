@@ -56,6 +56,34 @@ class KubernetesRbacTests(unittest.TestCase):
         self.assertEqual(len(wildcard_read), 1)
         self.assertEqual(wildcard_read[0][0], "HIGH")
 
+    def test_explicit_escalate_and_bind_permissions(self):
+        for verb, resource in (("escalate", "roles"), ("escalate", "clusterroles"),
+                               ("bind", "roles"), ("bind", "clusterroles")):
+            with self.subTest(verb=verb, resource=resource):
+                rule = {"apiGroups": ["rbac.authorization.k8s.io"],
+                        "resources": [resource], "verbs": [verb]}
+                findings = scan_kubernetes(role([rule]))
+                self.assertEqual(len(findings), 1)
+                self.assertEqual(findings[0][0], "HIGH")
+                self.assertIn(verb, findings[0][2])
+        wildcard_group = {"apiGroups": ["*"], "resources": ["roles"], "verbs": ["escalate"]}
+        self.assertEqual(scan_kubernetes(role([wildcard_group]))[0][0], "HIGH")
+        wildcard_verbs = {"apiGroups": ["rbac.authorization.k8s.io"],
+                          "resources": ["roles"], "verbs": ["*"]}
+        wildcard_findings = scan_kubernetes(role([wildcard_verbs]))
+        self.assertEqual(wildcard_findings[0][0], "HIGH")
+        self.assertIn("escalate, bind", wildcard_findings[0][2])
+        limited_binding = {"apiGroups": ["rbac.authorization.k8s.io"],
+                           "resources": ["clusterroles"], "resourceNames": ["view"], "verbs": ["bind"]}
+        self.assertEqual(scan_kubernetes(role([limited_binding]))[0][0], "HIGH")
+
+    def test_unrelated_escalation_words_are_not_flagged(self):
+        for rule in ({"apiGroups": ["apps"], "resources": ["roles"], "verbs": ["escalate"]},
+                     {"apiGroups": ["rbac.authorization.k8s.io"], "resources": ["rolebindings"], "verbs": ["bind"]},
+                     {"apiGroups": ["rbac.authorization.k8s.io"], "resources": ["roles"], "verbs": ["get"]}):
+            with self.subTest(rule=rule):
+                self.assertEqual(scan_kubernetes(role([rule])), [])
+
     def test_cluster_admin_bindings(self):
         for kind, scope in (("RoleBinding", "within the binding namespace"),
                             ("ClusterRoleBinding", "cluster-wide")):

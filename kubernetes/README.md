@@ -255,6 +255,14 @@ permissions, admission policy, or a live cluster. A Role finding does not
 prove the permissions have been granted. See the
 [Kubernetes RBAC guide](https://kubernetes.io/docs/reference/access-authn-authz/rbac/).
 
+The scanner also reports HIGH for `escalate`, `bind`, or wildcard verbs on
+`roles` or `clusterroles` in the RBAC API group. Kubernetes normally limits
+which permissions a user can place in a Role or grant through a Binding;
+these verbs can bypass the corresponding checks. The finding remains a review
+signal even when `resourceNames` narrows a `bind` grant, since the named Role
+may still carry sensitive permissions. It does not assert that the Role has
+been bound to a subject or that privilege escalation has occurred.
+
 For NetworkPolicies, the scanner checks rules for an empty or missing `from`
 (ingress) or `to` (egress) list, which permits any source or destination for
 that rule. A rule with no `ports` list, or a port entry without `port`, is
