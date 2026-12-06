@@ -348,11 +348,21 @@ def scan_kubernetes_rbac(resource, address):
             wildcard_verbs = "*" in verbs
             wildcard_resources = "*" in resources
             api_groups = rule.get("apiGroups") or []
+            rbac_group = any(group in {"rbac.authorization.k8s.io", "*"} for group in api_groups)
+            escalation_resources = {"roles", "clusterroles"}
+            allows_escalate = (rbac_group and ("escalate" in verbs or wildcard_verbs)
+                               and (wildcard_resources or bool(escalation_resources.intersection(resources))))
+            allows_bind = (rbac_group and ("bind" in verbs or wildcard_verbs)
+                           and (wildcard_resources or bool(escalation_resources.intersection(resources))))
             reads_secrets = (any(group in {"", "*"} for group in api_groups)
                              and ("secrets" in resources or wildcard_resources)
                              and any(verb in {"get", "list", "watch", "*"} for verb in verbs))
             if wildcard_verbs and wildcard_resources:
                 findings.append(("HIGH", address, f"RBAC rule {index} grants wildcard verbs and resources."))
+            elif allows_escalate or allows_bind:
+                verbs_list = ", ".join(verb for verb, allowed in (("escalate", allows_escalate), ("bind", allows_bind))
+                                       if allowed)
+                findings.append(("HIGH", address, f"RBAC rule {index} grants {verbs_list} on Roles or ClusterRoles; review privilege delegation."))
             elif reads_secrets:
                 findings.append(("HIGH", address, f"RBAC rule {index} permits reading Secrets; review sensitive data access."))
             elif wildcard_verbs or wildcard_resources:
