@@ -100,6 +100,27 @@ the MEDIUM uniform-access warning; true, missing, and null retain existing
 behavior. This validates the supplied flag, not effective bucket permissions
 or organization policy. Deletion/replacement warnings remain independent.
 
+Cloud Storage bucket review also checks explicit `public_access_prevention` and
+`soft_delete_policy` plan values. A change from `enforced` to `inherited`
+public access prevention produces a MEDIUM review finding because protection
+then depends on organization policy;
+it does **not** prove the bucket is publicly accessible. A soft-delete retention
+duration of `0` produces a separate MEDIUM finding because newly deleted data
+will not be recoverable through soft delete. This can be intentional for
+temporary data or cost control. `enforced`, positive retention, missing, and
+null values do not trigger either finding; unchanged or newly inherited
+prevention is not flagged. The scanner does not infer defaults
+or query organization policy. Invalid prevention values, malformed policy
+blocks, and non-integer or negative retention values fail the scan without a
+partial report. Try the synthetic example:
+
+```bash
+python3 cloudmesh_sentinel/cli.py examples/gcp-storage-risk-plan.json --fail-on medium
+```
+
+References: [Cloud Storage public access prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention),
+[Cloud Storage soft delete](https://docs.cloud.google.com/storage/docs/soft-delete).
+
 Resource `change.after` must be an object or null when supplied. Booleans,
 numbers, strings, and arrays (including empty values) cause input error 2
 without a partial report in single or batch scans. This validation applies

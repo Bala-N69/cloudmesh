@@ -16,7 +16,11 @@
       "type": "google_storage_bucket",
       "change": {
         "actions": ["create"],
-        "after": {"uniform_bucket_level_access": true}
+        "after": {
+          "uniform_bucket_level_access": true,
+          "public_access_prevention": "enforced",
+          "soft_delete_policy": [{"retention_duration_seconds": 604800}]
+        }
       }
     }
   ]
