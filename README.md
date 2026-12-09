@@ -124,6 +124,7 @@ numeric validation.
 - Cloud SQL instances with explicitly disabled API-level deletion protection
 - Public Google Cloud Storage IAM access
 - Cloud Storage buckets without uniform bucket-level access
+- Cloud Storage buckets relaxing public access prevention or explicitly disabling soft delete
 - Service accounts assigned broad project roles such as Owner or Editor
 - Project IAM member/binding changes that include public principals
 - Public principals and broad service-account roles inside full GCP IAM policies

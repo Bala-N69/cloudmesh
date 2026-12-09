@@ -64,6 +64,9 @@ jobs:
         run: |
           python cloudmesh_sentinel/cli.py examples/safe-plan.json --format json --fail-on medium
           status=0
+          python cloudmesh_sentinel/cli.py examples/gcp-storage-risk-plan.json --format json --fail-on medium || status=$?
+          test "$status" -eq 1
+          status=0
           python cloudmesh_sentinel/cli.py examples/gcp-network-risk-plan.json --format json --fail-on high || status=$?
           test "$status" -eq 1
 

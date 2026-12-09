@@ -223,6 +223,25 @@ def scan_plan(plan: dict) -> list[tuple[str, str, str]]:
                         "Cloud Storage bucket does not use uniform bucket-level access.",
                     )
                 )
+            prevention = after.get("public_access_prevention")
+            if prevention is not None:
+                if prevention not in ("enforced", "inherited"):
+                    raise ValueError("Cloud Storage public_access_prevention must be enforced or inherited")
+                before = change.get("before")
+                if prevention == "inherited" and isinstance(before, dict) and before.get("public_access_prevention") == "enforced":
+                    findings.append(("MEDIUM", address,
+                                     "Cloud Storage public access prevention changes from enforced to inherited; verify organization policy."))
+            policies = object_list(after.get("soft_delete_policy"), "Cloud Storage soft_delete_policy")
+            if len(policies) > 1:
+                raise ValueError("Cloud Storage soft_delete_policy must contain at most one block")
+            for policy in policies:
+                duration = policy.get("retention_duration_seconds")
+                if duration is not None:
+                    if type(duration) is not int or duration < 0:
+                        raise ValueError("Cloud Storage soft_delete_policy.retention_duration_seconds must be a non-negative integer")
+                    if duration == 0:
+                        findings.append(("MEDIUM", address,
+                                         "Cloud Storage soft delete is disabled; review recovery requirements."))
 
         if resource_type == "google_sql_database_instance":
             settings = object_list(after.get("settings"), "Cloud SQL settings")
