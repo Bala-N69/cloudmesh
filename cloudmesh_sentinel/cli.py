@@ -472,12 +472,42 @@ def scan_kubernetes(document):
                     if ports is not None and (not isinstance(ports, list)
                                               or not all(isinstance(port, dict) for port in ports)):
                         raise ValueError("NetworkPolicy ports must be a list of objects")
+                    public_blocks = []
+                    for peer in peers or []:
+                        block = peer.get("ipBlock")
+                        if block is None:
+                            continue
+                        if not isinstance(block, dict) or not isinstance(block.get("cidr"), str):
+                            raise ValueError("NetworkPolicy ipBlock.cidr must be an IP CIDR")
+                        try:
+                            network = ip_network(block["cidr"], strict=False)
+                        except ValueError as error:
+                            raise ValueError("NetworkPolicy ipBlock.cidr must be an IP CIDR") from error
+                        exclusions = block.get("except", [])
+                        if not isinstance(exclusions, list) or not all(isinstance(value, str) for value in exclusions):
+                            raise ValueError("NetworkPolicy ipBlock.except must be a list of IP CIDRs")
+                        for value in exclusions:
+                            try:
+                                excluded = ip_network(value, strict=False)
+                            except ValueError as error:
+                                raise ValueError("NetworkPolicy ipBlock.except must contain IP CIDRs") from error
+                            if not excluded.subnet_of(network):
+                                raise ValueError("NetworkPolicy ipBlock.except must be within its CIDR")
+                        if network.prefixlen == 0:
+                            public_blocks.append(str(network))
                     if direction in effective_types and not peers:
                         all_ports = not ports or any(port.get("port") is None for port in ports)
                         severity = "HIGH" if all_ports else "MEDIUM"
                         scope = "all port numbers" if all_ports else "specified ports"
                         findings.append((severity, address,
                                          f"NetworkPolicy {direction.lower()} rule {index} allows any {peer_field} on {scope}; review traffic scope."))
+                    elif direction in effective_types and public_blocks:
+                        all_ports = not ports or any(port.get("port") is None for port in ports)
+                        severity = "HIGH" if all_ports else "MEDIUM"
+                        scope = "all port numbers" if all_ports else "specified ports"
+                        for block in sorted(set(public_blocks)):
+                            findings.append((severity, address,
+                                             f"NetworkPolicy {direction.lower()} rule {index} specifies {peer_field} IP block {block} on {scope}; review traffic scope and exclusions."))
             return
         if kind == "Service":
             if not isinstance(spec, dict):

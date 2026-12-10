@@ -132,7 +132,7 @@ numeric validation.
 - Kubernetes container privilege settings, host access, and hardening gaps
 - Kubernetes containers binding host ports, including init and ephemeral containers
 - Kubernetes Services requesting LoadBalancers, node ports, or external IP routes
-- Kubernetes NetworkPolicy rules allowing traffic from any source or to any destination
+- Kubernetes NetworkPolicy rules with unrestricted peers or all-address IPv4/IPv6 IP blocks
 - Kubernetes RBAC wildcard grants, Secrets read permissions, privilege-delegating verbs, and cluster-admin bindings
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
