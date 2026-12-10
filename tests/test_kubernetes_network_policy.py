@@ -50,6 +50,33 @@ class KubernetesNetworkPolicyTests(unittest.TestCase):
                            "egress": [{"to": [{"namespaceSelector": {"matchLabels": {"team": "ops"}}}]}]})
         self.assertEqual(scan_kubernetes(document), [])
 
+    def test_public_ip_blocks_are_reviewed_in_both_directions(self):
+        document = policy({"policyTypes": ["Ingress", "Egress"],
+                           "ingress": [{"from": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}],
+                           "egress": [{"to": [{"ipBlock": {"cidr": "::/0", "except": ["2001:db8::/32"]}}],
+                                       "ports": [{"port": 443}]}]})
+        findings = scan_kubernetes(document)
+        self.assertEqual([severity for severity, _, _ in findings], ["HIGH", "MEDIUM"])
+        self.assertIn("0.0.0.0/0", findings[0][2])
+        self.assertIn("::/0", findings[1][2])
+        self.assertIn("exclusions", findings[1][2])
+
+    def test_narrow_ip_block_and_inactive_direction_are_not_flagged(self):
+        narrow = policy({"ingress": [{"from": [{"ipBlock": {"cidr": "10.0.0.0/8",
+                                                                  "except": ["10.1.0.0/16"]}}]}]})
+        self.assertEqual(scan_kubernetes(narrow), [])
+        inactive = policy({"policyTypes": ["Ingress"],
+                           "egress": [{"to": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}]})
+        self.assertEqual(scan_kubernetes(inactive), [])
+
+    def test_invalid_ip_blocks_fail_without_partial_report(self):
+        bad_blocks = [{"cidr": "not-an-ip"}, {"cidr": 5}, {"cidr": "0.0.0.0/0", "except": "10.0.0.0/8"},
+                      {"cidr": "10.0.0.0/8", "except": ["192.0.2.0/24"]},
+                      {"cidr": "0.0.0.0/0", "except": ["not-an-ip"]}]
+        for block in bad_blocks:
+            with self.subTest(block=block), self.assertRaises(ValueError):
+                scan_kubernetes(policy({"ingress": [{"from": [{"ipBlock": block}]}]}))
+
     def test_policy_types_control_active_directions(self):
         only_egress = policy({"policyTypes": ["Egress"], "ingress": [{}], "egress": [{}]})
         self.assertEqual(len(scan_kubernetes(only_egress)), 1)

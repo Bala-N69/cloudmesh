@@ -265,13 +265,18 @@ been bound to a subject or that privilege escalation has occurred.
 
 For NetworkPolicies, the scanner checks rules for an empty or missing `from`
 (ingress) or `to` (egress) list, which permits any source or destination for
-that rule. A rule with no `ports` list, or a port entry without `port`, is
+that rule. It also reviews explicit `ipBlock.cidr` values spanning all IPv4
+(`0.0.0.0/0`) or IPv6 (`::/0`) addresses, even alongside narrower peers.
+`ipBlock.except` ranges can narrow the actual allowed set; the finding is a
+review signal, not a claim that every address is reachable. CIDRs and
+exclusions are validated, and an exclusion outside its parent CIDR is an input
+error. A rule with no `ports` list, or a port entry without `port`, is
 HIGH because it covers all port numbers (though `protocol` may still narrow
 traffic). A rule limited to specified ports is MEDIUM. An empty
 `ingress`/`egress` rule list is not an allow rule,
 so the bundled default-deny example has zero findings. Omitted `policyTypes`
 defaults to Ingress and also Egress when egress rules exist. Malformed rule,
-peer-list, port-list, top-level selector, or policy-type shapes fail the entire
+peer-list, port-list, IP block, top-level selector, or policy-type shapes fail the entire
 scan with exit 2. Nested peer selectors and port values are not fully validated.
 The scanner does not combine multiple policies, resolve selectors or CIDRs,
 check CNI enforcement, or prove actual network reachability. A clean result
