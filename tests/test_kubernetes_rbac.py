@@ -84,6 +84,39 @@ class KubernetesRbacTests(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertEqual(scan_kubernetes(role([rule])), [])
 
+    def test_impersonation_scope_and_named_identity(self):
+        unrestricted = {"apiGroups": [""], "resources": ["users", "groups"],
+                        "verbs": ["impersonate"]}
+        findings = scan_kubernetes(role([unrestricted], "ClusterRole"))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0][0], "HIGH")
+        self.assertIn("without resourceNames", findings[0][2])
+        named = {**unrestricted, "resourceNames": ["debug-user"]}
+        named_findings = scan_kubernetes(role([named], "ClusterRole"))
+        self.assertEqual(named_findings[0][0], "MEDIUM")
+        self.assertIn("named identities", named_findings[0][2])
+        service_account = {"apiGroups": [""], "resources": ["serviceaccounts"],
+                           "verbs": ["impersonate"]}
+        self.assertEqual(scan_kubernetes(role([service_account]))[0][0], "HIGH")
+        self.assertEqual(scan_kubernetes(role([unrestricted])), [])
+        self.assertEqual(scan_kubernetes(role([{"apiGroups": ["apps"], "resources": ["users"],
+                                          "verbs": ["impersonate"]}], "ClusterRole")), [])
+
+    def test_anonymous_binding_subjects(self):
+        for subject in ({"kind": "User", "name": "system:anonymous"},
+                        {"kind": "Group", "name": "system:unauthenticated"}):
+            with self.subTest(subject=subject):
+                findings = scan_kubernetes(binding("view", subjects=[subject]))
+                self.assertEqual(len(findings), 1)
+                self.assertEqual(findings[0][0], "MEDIUM")
+                self.assertIn("anonymous", findings[0][2])
+        self.assertEqual(scan_kubernetes(binding("view", subjects=[
+            {"kind": "Group", "name": "system:authenticated"}])), [])
+        self.assertEqual(scan_kubernetes(binding("view", subjects=[])), [])
+        combined = scan_kubernetes(binding("cluster-admin", "ClusterRoleBinding", subjects=[
+            {"kind": "Group", "name": "system:unauthenticated"}]))
+        self.assertEqual([item[0] for item in combined], ["HIGH", "MEDIUM"])
+
     def test_cluster_admin_bindings(self):
         for kind, scope in (("RoleBinding", "within the binding namespace"),
                             ("ClusterRoleBinding", "cluster-wide")):
@@ -109,6 +142,21 @@ class KubernetesRbacTests(unittest.TestCase):
                                     cwd=ROOT, capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 1)
             self.assertIn("cluster-admin", result.stdout)
+
+    def test_cli_gates_impersonation_and_anonymous_binding(self):
+        document = {"kind": "List", "items": [
+            role([{"apiGroups": [""], "resources": ["users"], "verbs": ["impersonate"]}], "ClusterRole"),
+            binding("view", subjects=[{"kind": "Group", "name": "system:unauthenticated"}])]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rbac.json"
+            path.write_text(json.dumps(document))
+            result = subprocess.run([sys.executable, str(ROOT / "cloudmesh_sentinel/cli.py"),
+                                     str(path), "--input-kind", "kubernetes", "--format", "json",
+                                     "--fail-on", "high"], cwd=ROOT, capture_output=True,
+                                    text=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["summary"], {"total": 2, "MEDIUM": 1, "HIGH": 1})
 
     def test_invalid_inputs_fail_without_partial_report(self):
         bad_roles = ["rules", [None], [{"verbs": "get"}], [{"verbs": [True]}],

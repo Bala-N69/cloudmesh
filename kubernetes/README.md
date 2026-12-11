@@ -263,6 +263,18 @@ signal even when `resourceNames` narrows a `bind` grant, since the named Role
 may still carry sensitive permissions. It does not assert that the Role has
 been bound to a subject or that privilege escalation has occurred.
 
+Identity impersonation is also reviewed. An unrestricted `impersonate` grant
+on core API `users`, `groups`, or `serviceaccounts` is HIGH; a grant limited
+with `resourceNames` is MEDIUM. For namespaced Roles, only ServiceAccount
+impersonation is considered, because user and group impersonation requires a
+ClusterRole and ClusterRoleBinding. A binding that names `system:anonymous`
+or `system:unauthenticated` is MEDIUM, even if the referenced Role is not in
+the input. These are configuration review signals: the scanner does not
+resolve effective access, API-server anonymous authentication settings, or
+whether a named identity is privileged. See the
+[Kubernetes impersonation guide](https://kubernetes.io/docs/reference/access-authn-authz/user-impersonation/)
+and [authentication guide](https://kubernetes.io/docs/reference/access-authn-authz/authentication/).
+
 For NetworkPolicies, the scanner checks rules for an empty or missing `from`
 (ingress) or `to` (egress) list, which permits any source or destination for
 that rule. It also reviews explicit `ipBlock.cidr` values spanning all IPv4
