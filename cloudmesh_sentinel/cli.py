@@ -373,6 +373,12 @@ def scan_kubernetes_rbac(resource, address):
                                and (wildcard_resources or bool(escalation_resources.intersection(resources))))
             allows_bind = (rbac_group and ("bind" in verbs or wildcard_verbs)
                            and (wildcard_resources or bool(escalation_resources.intersection(resources))))
+            core_group = any(group in {"", "*"} for group in api_groups)
+            identity_resources = {"users", "groups", "serviceaccounts"}
+            if kind == "Role":
+                identity_resources = {"serviceaccounts"}
+            allows_impersonation = (core_group and ("impersonate" in verbs or wildcard_verbs)
+                                    and (wildcard_resources or bool(identity_resources.intersection(resources))))
             reads_secrets = (any(group in {"", "*"} for group in api_groups)
                              and ("secrets" in resources or wildcard_resources)
                              and any(verb in {"get", "list", "watch", "*"} for verb in verbs))
@@ -384,6 +390,12 @@ def scan_kubernetes_rbac(resource, address):
                 findings.append(("HIGH", address, f"RBAC rule {index} grants {verbs_list} on Roles or ClusterRoles; review privilege delegation."))
             elif reads_secrets:
                 findings.append(("HIGH", address, f"RBAC rule {index} permits reading Secrets; review sensitive data access."))
+            elif allows_impersonation:
+                named = bool(rule.get("resourceNames"))
+                severity = "MEDIUM" if named else "HIGH"
+                scope = "named identities" if named else "identities without resourceNames restriction"
+                findings.append((severity, address,
+                                 f"RBAC rule {index} permits impersonating {scope}; review delegated identity access."))
             elif wildcard_verbs or wildcard_resources:
                 scope = "verbs" if wildcard_verbs else "resources"
                 findings.append(("MEDIUM", address, f"RBAC rule {index} grants wildcard {scope}; review scope."))
@@ -406,6 +418,11 @@ def scan_kubernetes_rbac(resource, address):
         if subjects and role_ref["kind"] == "ClusterRole" and role_name == "cluster-admin":
             scope = "cluster-wide" if kind == "ClusterRoleBinding" else "within the binding namespace"
             findings.append(("HIGH", address, f"RBAC binding grants cluster-admin {scope}; review subjects."))
+        if any((subject["kind"] == "User" and subject["name"] == "system:anonymous")
+               or (subject["kind"] == "Group" and subject["name"] == "system:unauthenticated")
+               for subject in subjects):
+            findings.append(("MEDIUM", address,
+                             "RBAC binding includes an anonymous principal; review unauthenticated access."))
     return findings
 
 
