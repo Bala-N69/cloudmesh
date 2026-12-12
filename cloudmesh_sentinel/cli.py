@@ -490,7 +490,25 @@ def scan_kubernetes(document):
                                               or not all(isinstance(port, dict) for port in ports)):
                         raise ValueError("NetworkPolicy ports must be a list of objects")
                     public_blocks = []
+                    broad_selectors = []
                     for peer in peers or []:
+                        # Empty selectors are valid Kubernetes syntax, but can
+                        # match every pod in one or all namespaces. Do not
+                        # treat an explicit peer object as automatically narrow.
+                        pod_selector = peer.get("podSelector")
+                        namespace_selector = peer.get("namespaceSelector")
+                        for selector_name, selector_value in (("podSelector", pod_selector),
+                                                              ("namespaceSelector", namespace_selector)):
+                            if selector_value is not None and not isinstance(selector_value, dict):
+                                raise ValueError(f"NetworkPolicy {selector_name} must be an object")
+                        if not peer:
+                            broad_selectors.append("all pods in all namespaces")
+                        elif namespace_selector == {}:
+                            broad_selectors.append("all namespaces" if pod_selector is None or pod_selector == {}
+                                                   else "all namespaces matching a pod selector")
+                        elif pod_selector == {}:
+                            broad_selectors.append("all pods in selected namespaces" if namespace_selector is not None
+                                                   else "all pods in the policy namespace")
                         block = peer.get("ipBlock")
                         if block is None:
                             continue
@@ -525,6 +543,10 @@ def scan_kubernetes(document):
                         for block in sorted(set(public_blocks)):
                             findings.append((severity, address,
                                              f"NetworkPolicy {direction.lower()} rule {index} specifies {peer_field} IP block {block} on {scope}; review traffic scope and exclusions."))
+                    if direction in effective_types:
+                        for scope in sorted(set(broad_selectors)):
+                            findings.append(("MEDIUM", address,
+                                             f"NetworkPolicy {direction.lower()} rule {index} uses an empty selector for {scope}; review peer scope."))
             return
         if kind == "Service":
             if not isinstance(spec, dict):
