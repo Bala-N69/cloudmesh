@@ -11,6 +11,24 @@ See the [SARIF export guide](../docs/sarif.md) for examples and limitations.
 Use `--source-root .` from the repository root for portable SARIF file locations
 and fingerprints without the machine-specific checkout prefix.
 
+The JSON scanner flags container images with no tag or an explicit `latest` tag
+as MEDIUM findings, including init and ephemeral containers. Such references
+can resolve to different code on a later pull. A registry port is not mistaken
+for an image tag. Versioned tags are allowed but can still be republished;
+pinning a trusted `@sha256:` digest gives stronger reproducibility. This is a
+static reference check, not registry verification or image vulnerability
+scanning. Missing image fields remain outside this check; supplied image fields
+must be nonempty strings.
+
+Try the focused synthetic example locally:
+
+```bash
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-image-drift.json --input-kind kubernetes --fail-on medium
+```
+
+It reports one MEDIUM finding and exits 1 at that threshold. The image uses
+`example.invalid`; the scanner does not pull it or contact a registry.
+
 Saved Kubernetes JSON scan reports can be compared for new, resolved, and
 unchanged findings using the [comparison command](../docs/comparison.md).
 Regular scanning and all existing security gates remain unchanged.

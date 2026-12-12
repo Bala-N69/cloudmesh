@@ -609,6 +609,17 @@ def scan_kubernetes(document):
                 if not isinstance(name, str) or not name:
                     raise ValueError("Container requires a name")
                 target = f"{address}/{group}/{name}"
+                image = container.get("image")
+                if image is not None:
+                    if not isinstance(image, str) or not image.strip():
+                        raise ValueError("Container image must be a nonempty string")
+                    # A registry port contains a colon too; only the final path
+                    # component can contain the image tag.
+                    image_name = image.rsplit("/", 1)[-1]
+                    if "@sha256:" not in image:
+                        tag = image_name.rsplit(":", 1)[-1] if ":" in image_name else None
+                        if tag is None or tag == "latest":
+                            add("MEDIUM", target, "Container image uses an implicit or latest tag; pin an immutable digest for reproducible deployments.")
                 ports = container.get("ports")
                 if ports is not None and (not isinstance(ports, list)
                                           or not all(isinstance(port, dict) for port in ports)):

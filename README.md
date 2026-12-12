@@ -130,6 +130,7 @@ numeric validation.
 - Public principals and broad service-account roles inside full GCP IAM policies
 - Creation or replacement of GCP service-account keys
 - Kubernetes container privilege settings, host access, and hardening gaps
+- Kubernetes containers using implicit or `latest` image tags that can drift between pulls
 - Kubernetes containers binding host ports, including init and ephemeral containers
 - Kubernetes Services requesting LoadBalancers, node ports, or external IP routes
 - Kubernetes NetworkPolicy rules with unrestricted peers or all-address IPv4/IPv6 IP blocks

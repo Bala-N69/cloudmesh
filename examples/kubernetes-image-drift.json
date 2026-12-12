@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {"name": "image-drift-demo", "namespace": "cloudmesh-dev"},
+  "spec": {
+    "automountServiceAccountToken": false,
+    "securityContext": {"runAsNonRoot": true, "seccompProfile": {"type": "RuntimeDefault"}},
+    "containers": [{
+      "name": "web",
+      "image": "example.invalid/demo:latest",
+      "securityContext": {
+        "allowPrivilegeEscalation": false,
+        "runAsNonRoot": true,
+        "readOnlyRootFilesystem": true,
+        "capabilities": {"drop": ["ALL"]}
+      }
+    }]
+  }
+}
