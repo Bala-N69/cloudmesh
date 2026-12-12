@@ -22,6 +22,21 @@ CloudMesh. It is a learning and validation environment: applying it requires a
 cluster you control, but creating or reading these files does not use a cloud
 account.
 
+The JSON NetworkPolicy scanner also reviews empty peer selectors. A peer of
+`{}` can match all pods in all namespaces; `podSelector: {}` matches all pods
+in the policy namespace unless a namespace selector narrows the namespace set;
+`namespaceSelector: {}` spans namespaces. These receive MEDIUM review findings
+even though a peer object is present. The scanner does not resolve nonempty
+label selectors or combine policies, and a finding is not proof of reachability.
+Try the synthetic example from the repository root:
+
+```bash
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-broad-selector.json --input-kind kubernetes --fail-on medium
+```
+
+It produces one MEDIUM finding and exits 1. This example is for scanning, not
+for applying to a cluster.
+
 ## Layout
 
 - `base/` contains the reusable application manifests.
