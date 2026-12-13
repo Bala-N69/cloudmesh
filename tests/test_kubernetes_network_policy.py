@@ -50,6 +50,43 @@ class KubernetesNetworkPolicyTests(unittest.TestCase):
                            "egress": [{"to": [{"namespaceSelector": {"matchLabels": {"team": "ops"}}}]}]})
         self.assertEqual(scan_kubernetes(document), [])
 
+    def test_empty_peer_selectors_are_reviewed(self):
+        cases = [
+            ({}, "all pods in all namespaces"),
+            ({"podSelector": {}}, "all pods in the policy namespace"),
+            ({"namespaceSelector": {}}, "all namespaces"),
+            ({"namespaceSelector": {}, "podSelector": {"matchLabels": {"app": "web"}}},
+             "all namespaces matching a pod selector"),
+            ({"namespaceSelector": {"matchLabels": {"team": "ops"}}, "podSelector": {}},
+             "all pods in selected namespaces"),
+        ]
+        for peer, scope in cases:
+            with self.subTest(peer=peer):
+                findings = scan_kubernetes(policy({"ingress": [{"from": [peer]}]}))
+                self.assertEqual(len(findings), 1)
+                self.assertEqual(findings[0][0], "MEDIUM")
+                self.assertIn(scope, findings[0][2])
+
+    def test_empty_selector_does_not_flag_inactive_direction(self):
+        document = policy({"policyTypes": ["Ingress"], "egress": [{"to": [{"namespaceSelector": {}}]}]})
+        self.assertEqual(scan_kubernetes(document), [])
+
+    def test_bad_peer_selector_shapes_fail(self):
+        for field in ("podSelector", "namespaceSelector"):
+            for value in ([], "all", False):
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
+                    scan_kubernetes(policy({"ingress": [{"from": [{field: value}]}]}))
+
+    def test_broad_selector_example_fails_medium_gate(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "cloudmesh_sentinel/cli.py"),
+             str(ROOT / "examples/kubernetes-broad-selector.json"),
+             "--input-kind", "kubernetes", "--fail-on", "medium"],
+            cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("1 finding(s)", result.stdout)
+        self.assertIn("empty selector", result.stdout)
+
     def test_public_ip_blocks_are_reviewed_in_both_directions(self):
         document = policy({"policyTypes": ["Ingress", "Egress"],
                            "ingress": [{"from": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}],
