@@ -89,6 +89,12 @@ jobs:
           python cloudmesh_sentinel/cli.py examples/gcp-identity-risk-plan.json --format markdown --fail-on high || status=$?
           test "$status" -eq 1
 
+      - name: Check optional Kubernetes resource-budget gate
+        run: |
+          status=0
+          python cloudmesh_sentinel/cli.py examples/kubernetes-budget-risky.json --input-kind kubernetes --check-resource-budgets --fail-on medium || status=$?
+          test "$status" -eq 1
+
       - name: Validate mixed batch reports
         run: |
           python -m cloudmesh_sentinel.batch examples/batch-safe.json --format json --fail-on medium

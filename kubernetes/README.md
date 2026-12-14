@@ -1,5 +1,31 @@
 # Kubernetes lab
 
+## Optional resource-budget audit
+
+Run the scanner with `--check-resource-budgets` to review explicit CPU,
+memory, and local ephemeral-storage budgets in regular and init containers:
+
+```bash
+python3 cloudmesh_sentinel/cli.py examples/kubernetes-budget-risky.json --input-kind kubernetes --check-resource-budgets --fail-on medium
+```
+
+The synthetic example has no ephemeral-storage request or limit, so this
+command reports one MEDIUM finding and exits 1. Without the opt-in flag, the
+same file has no budget finding. Mixed batches accept the same flag and apply
+it only to Kubernetes inputs. The audit expects requests for CPU, memory, and
+ephemeral storage, plus limits for memory and ephemeral storage. It deliberately
+does not require CPU limits, which can throttle applications. Ephemeral
+containers are excluded because Kubernetes does not allow resource allocations
+on them. See [Kubernetes resource management](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)
+and [ephemeral container restrictions](https://kubernetes.io/docs/concepts/workloads/pods/ephemeral-containers/).
+
+This is a static presence check, not a Kubernetes quantity parser or a
+capacity recommendation. A namespace `LimitRange` or admission policy may
+inject defaults at runtime that are not visible in the input JSON; the
+scanner does not query a cluster. Supplied required quantities must be
+nonempty strings or positive numbers, but units and request-to-limit ratios
+are not evaluated. Select budgets from actual workload measurements.
+
 Single and batch terminal reports escape control characters in workload and
 container names so they cannot insert fake finding lines or terminal commands.
 Machine-readable reports preserve original values. See [report safety](../docs/reports.md#terminal-text-safety).
