@@ -137,6 +137,7 @@ numeric validation.
 - Kubernetes NetworkPolicy rules with unrestricted peers or all-address IPv4/IPv6 IP blocks
 - Kubernetes NetworkPolicy peers with empty selectors that broaden pod or namespace scope
 - Kubernetes RBAC wildcard grants, Secrets reads, privilege-delegating and impersonation verbs, and anonymous or cluster-admin bindings
+- Kubernetes ClusterRole grants spanning all non-resource API URLs or wildcard URL prefixes
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
 - Resources scheduled for replacement

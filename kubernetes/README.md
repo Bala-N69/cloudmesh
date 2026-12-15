@@ -1,5 +1,14 @@
 # Kubernetes lab
 
+The JSON RBAC scanner now reviews `ClusterRole` grants on non-resource API
+paths. A `*` or `/*` path is HIGH; narrower suffix globs are MEDIUM; an exact
+path such as `/healthz` is not flagged by this rule. `Role` objects cannot
+grant non-resource URL permissions. Try the synthetic
+`examples/kubernetes-rbac-urls-risky.json` with `--input-kind kubernetes
+--fail-on high`. This checks the grant text only; it does not resolve bindings
+or actual access. Kubernetes documents `*` as a suffix glob for these paths:
+[RBAC non-resource URLs](https://kubernetes.io/docs/reference/access-authn-authz/rbac/).
+
 ## Optional resource-budget audit
 
 Run the scanner with `--check-resource-budgets` to review explicit CPU,
