@@ -130,6 +130,7 @@ numeric validation.
 - Public principals and broad service-account roles inside full GCP IAM policies
 - Creation or replacement of GCP service-account keys
 - Kubernetes container privilege settings, host access, and hardening gaps
+- Explicitly projected Kubernetes service-account tokens, including when automatic mounting is disabled
 - Optional Kubernetes resource-budget audit for missing CPU, memory, or ephemeral-storage requests and limits
 - Kubernetes containers using implicit or `latest` image tags that can drift between pulls
 - Kubernetes containers binding host ports, including init and ephemeral containers
