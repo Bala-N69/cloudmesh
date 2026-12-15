@@ -1,5 +1,14 @@
 # GCP Terraform plan lab
 
+The scanner now reviews explicit Cloud Storage ACL resources as well as IAM.
+It flags `allUsers`, `allAuthenticatedUsers`, and public predefined ACLs in
+bucket, object, and default-object ACL plans. Try the synthetic
+`examples/gcp-public-acl-risk-plan.json` with `--fail-on high`.
+Cloud Storage ACL and IAM grants are separate; enabling uniform bucket-level
+access disables ACL evaluation. This is a static plan review and cannot
+resolve organization policy or final effective access. See
+[Google Cloud Storage ACLs](https://docs.cloud.google.com/storage/docs/access-control/lists).
+
 GKE authorized control-plane networks are checked per configuration. An
 explicit `0.0.0.0/0`, or multiple IPv4 CIDRs that together cover the same
 range, produces one HIGH finding per cluster. Separate configurations are not
