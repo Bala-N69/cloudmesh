@@ -117,6 +117,7 @@ finite decimals retain Python float precision; this is not arbitrary-precision
 numeric validation.
 
 - Public IPv4/IPv6 ingress firewall rules, including SSH/RDP port ranges and unrestricted TCP
+- HIGH review for public ingress to selected management and datastore TCP ports
 - Compute instances with public IPv4 or IPv6 access configuration
 - Cloud SQL instances that permit public IPv4 addresses
 - Cloud SQL authorized networks that cover all IPv4 addresses, even across multiple CIDRs

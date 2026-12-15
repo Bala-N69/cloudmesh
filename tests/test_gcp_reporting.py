@@ -56,7 +56,7 @@ class TestGcpFirewall(unittest.TestCase):
             ("tcp", ["20-25"], "HIGH"), ("6", ["3380-3390"], "HIGH"),
             ("tcp", [], "HIGH"), ("all", [], "HIGH"),
             ("tcp", ["443"], "MEDIUM"), ("udp", ["22"], "MEDIUM"),
-            ("icmp", [], "MEDIUM"), ("tcp", ["23-3370"], "MEDIUM"),
+            ("icmp", [], "MEDIUM"), ("tcp", ["23-2000"], "MEDIUM"),
         ]:
             for source in ["0.0.0.0/0", "::/0"]:
                 with self.subTest(protocol=protocol, ports=ports, source=source):
