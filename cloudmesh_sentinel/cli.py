@@ -597,9 +597,24 @@ def scan_kubernetes(document, check_resource_budgets=False):
                 add("HIGH", address, f"Pod enables {field}.")
         if spec.get("shareProcessNamespace") is True:
             add("MEDIUM", address, "Pod shares a process namespace; review cross-container process visibility.")
-        for volume in spec.get("volumes") or []:
+        volumes = object_list(spec.get("volumes"), "Pod volumes")
+        projected_tokens = []
+        for volume in volumes:
             if "hostPath" in volume:
                 add("HIGH", address, "Pod mounts a hostPath volume.")
+            projected = volume.get("projected")
+            if projected is None:
+                continue
+            if not isinstance(projected, dict):
+                raise ValueError("Pod projected volume must be an object")
+            sources = object_list(projected.get("sources"), "Pod projected.sources")
+            for source in sources:
+                if "serviceAccountToken" in source:
+                    if not isinstance(source["serviceAccountToken"], dict):
+                        raise ValueError("Pod projected serviceAccountToken must be an object")
+                    projected_tokens.append(volume.get("name", "unnamed"))
+        if projected_tokens:
+            add("MEDIUM", address, "Pod explicitly projects a service-account token; review API identity access even when automount is disabled.")
         if spec.get("automountServiceAccountToken") is not False:
             add("MEDIUM", address, "Pod does not explicitly disable service-account token mounting.")
         pod_security = security_context(spec)
