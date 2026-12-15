@@ -35,11 +35,11 @@ def load_inputs(manifest):
     return result
 
 
-def scan_batch(manifest):
+def scan_batch(manifest, check_resource_budgets=False):
     reports = []
     for source, kind, path in load_inputs(manifest):
         try:
-            findings = scan_file(path, kind)
+            findings = scan_file(path, kind, check_resource_budgets=check_resource_budgets)
         except (OSError, ValueError, TypeError, AttributeError, KeyError) as error:
             raise ValueError(f"Input {source!r} could not be scanned: {error}") from error
         reports.append((source, kind, findings))
@@ -52,11 +52,13 @@ def main():
     parser.add_argument("--format", choices=("text", "json", "markdown", "sarif"), default="text")
     parser.add_argument("--source-root", type=Path, help="Emit SARIF paths relative to this directory")
     parser.add_argument("--fail-on", choices=("none", "medium", "high"), default="none")
+    parser.add_argument("--check-resource-budgets", action="store_true",
+                        help="Review explicit budgets in Kubernetes inputs only")
     args = parser.parse_args()
     if args.source_root is not None and args.format != "sarif":
         parser.error("--source-root requires --format sarif")
     try:
-        reports = scan_batch(args.manifest)
+        reports = scan_batch(args.manifest, check_resource_budgets=args.check_resource_budgets)
         if args.format == "sarif":
             sarif_inputs = [(str(args.manifest.parent / source), kind, findings)
                             for source, kind, findings in reports]

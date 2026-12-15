@@ -426,7 +426,7 @@ def scan_kubernetes_rbac(resource, address):
     return findings
 
 
-def scan_kubernetes(document):
+def scan_kubernetes(document, check_resource_budgets=False):
     """Inspect Linux workloads, Services, NetworkPolicies, and RBAC offline."""
     findings = []
     supported = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "ReplicaSet",
@@ -631,6 +631,31 @@ def scan_kubernetes(document):
                 if not isinstance(name, str) or not name:
                     raise ValueError("Container requires a name")
                 target = f"{address}/{group}/{name}"
+                if check_resource_budgets and group != "ephemeralContainers":
+                    resources = container.get("resources")
+                    if resources is None:
+                        resources = {}
+                    if not isinstance(resources, dict):
+                        raise ValueError("Container resources must be an object")
+                    required = {"requests": ("cpu", "memory", "ephemeral-storage"),
+                                "limits": ("memory", "ephemeral-storage")}
+                    missing = []
+                    for section, resource_names in required.items():
+                        values = resources.get(section)
+                        if values is None:
+                            values = {}
+                        if not isinstance(values, dict):
+                            raise ValueError(f"Container resources.{section} must be an object")
+                        for resource_name in resource_names:
+                            value = values.get(resource_name)
+                            if value is None:
+                                missing.append(f"{section}.{resource_name}")
+                            elif not ((isinstance(value, str) and value.strip()) or
+                                      (type(value) is int and value > 0) or
+                                      (type(value) is float and math.isfinite(value) and value > 0)):
+                                raise ValueError(f"Container resources.{section}.{resource_name} must be a nonempty quantity")
+                    if missing:
+                        add("MEDIUM", target, "Container has no explicit resource budget for " + ", ".join(missing) + ".")
                 image = container.get("image")
                 if image is not None:
                     if not isinstance(image, str) or not image.strip():
@@ -772,14 +797,14 @@ def markdown_report(findings, threshold: str) -> str:
     return "\n".join(lines)
 
 
-def scan_file(path: Path, input_kind: str):
+def scan_file(path: Path, input_kind: str, check_resource_budgets=False):
     """Load and scan one file with the same strict parser used by every CLI."""
     with path.open(encoding="utf-8") as file:
         plan = json.load(file, object_pairs_hook=reject_duplicate_keys,
                          parse_constant=reject_nonfinite_constant,
                          parse_float=parse_finite_float)
     if input_kind == "kubernetes":
-        return scan_kubernetes(plan)
+        return scan_kubernetes(plan, check_resource_budgets=check_resource_budgets)
     if input_kind != "terraform":
         raise ValueError("Unsupported input kind")
     if isinstance(plan, dict) and "kind" in plan and "resource_changes" not in plan:
@@ -840,12 +865,16 @@ def main() -> int:
     parser.add_argument("--source-root", type=Path, help="Emit SARIF paths relative to this directory")
     parser.add_argument("--fail-on", choices=("none", "medium", "high"), default="none",
                         help="Exit 1 for findings at or above this severity (default: none)")
+    parser.add_argument("--check-resource-budgets", action="store_true",
+                        help="Review explicit Kubernetes CPU, memory, and ephemeral-storage budgets")
     args = parser.parse_args()
     if args.source_root is not None and args.format != "sarif":
         parser.error("--source-root requires --format sarif")
+    if args.check_resource_budgets and args.input_kind != "kubernetes":
+        parser.error("--check-resource-budgets requires --input-kind kubernetes")
 
     try:
-        findings = scan_file(args.plan, args.input_kind)
+        findings = scan_file(args.plan, args.input_kind, check_resource_budgets=args.check_resource_budgets)
         if args.format == "sarif":
             report = sarif_report([(str(args.plan), args.input_kind, findings)], args.fail_on, args.source_root)
     except (OSError, ValueError, TypeError, AttributeError, KeyError) as error:

@@ -31,6 +31,11 @@ python3 -m cloudmesh_sentinel.batch examples/batch-demo.json --format markdown -
 python3 -m cloudmesh_sentinel.batch examples/batch-safe.json --format json --fail-on medium
 ```
 
+Add `--check-resource-budgets` to audit explicit CPU, memory, and ephemeral-storage
+budgets in Kubernetes inputs. Terraform inputs are unaffected. This opt-in
+policy uses the same MEDIUM severity gate and does not change existing batch
+results when omitted; see the [Kubernetes resource-budget audit](../kubernetes/README.md#optional-resource-budget-audit).
+
 - Exit 0: scan completed below the threshold, or informational mode (`--fail-on none`).
 - Exit 1: at least one finding meets the configured threshold; the complete report is printed.
 - Exit 2: invalid manifest or input; stderr identifies the error and stdout remains empty.
