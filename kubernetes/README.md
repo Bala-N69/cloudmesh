@@ -1,5 +1,13 @@
 # Kubernetes lab
 
+NetworkPolicy label selectors are now checked for valid `matchLabels` and
+`matchExpressions` structure before findings are produced. Malformed nested
+peer selectors fail the whole scan with exit 2 instead of silently looking
+like a narrow rule. This includes invalid operators and value-list shapes.
+The check does not resolve labels against actual Pods or namespaces, nor does
+it replace Kubernetes API schema validation. See
+[Kubernetes label selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/).
+
 ## Optional resource-budget audit
 
 Run the scanner with `--check-resource-budgets` to review explicit CPU,
