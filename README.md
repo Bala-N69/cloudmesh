@@ -115,6 +115,8 @@ NaN/Infinity, with exit code 2 and no partial report. This applies to single
 inputs, batch manifests and inputs, and embedded IAM policy JSON. Ordinary
 finite decimals retain Python float precision; this is not arbitrary-precision
 numeric validation.
+Malformed Terraform resource and change objects also fail the entire scan
+instead of yielding a partial report or an opaque attribute error.
 
 - Public IPv4/IPv6 ingress firewall rules, including SSH/RDP port ranges and unrestricted TCP
 - Compute instances with public IPv4 or IPv6 access configuration
