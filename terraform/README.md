@@ -1,5 +1,12 @@
 # GCP Terraform plan lab
 
+Malformed Terraform plan structure now fails with an actionable input error:
+`resource_changes` must be a list of objects, each `change` must be an object,
+and a supplied resource `type` must be a string. Single and batch scans produce
+no partial report when a later resource is malformed. Missing optional fields
+remain supported for the bundled synthetic examples. This is structural input
+validation, not a complete Terraform plan schema validator.
+
 GKE authorized control-plane networks are checked per configuration. An
 explicit `0.0.0.0/0`, or multiple IPv4 CIDRs that together cover the same
 range, produces one HIGH finding per cluster. Separate configurations are not

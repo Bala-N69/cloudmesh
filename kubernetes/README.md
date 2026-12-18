@@ -9,6 +9,14 @@ grant non-resource URL permissions. Try the synthetic
 or actual access. Kubernetes documents `*` as a suffix glob for these paths:
 [RBAC non-resource URLs](https://kubernetes.io/docs/reference/access-authn-authz/rbac/).
 
+The JSON scanner reports an explicitly projected service-account token even
+when `automountServiceAccountToken: false` is set. That setting disables the
+automatic mount, but an explicit `projected.sources.serviceAccountToken` still
+requests a token. Try `examples/kubernetes-projected-token.json` with
+`--input-kind kubernetes --fail-on medium`. The result is a review prompt, not
+proof that a container can read the volume or that the token can access an API.
+See [Kubernetes projected volumes](https://kubernetes.io/docs/concepts/storage/projected-volumes/).
+
 ## Optional resource-budget audit
 
 Run the scanner with `--check-resource-budgets` to review explicit CPU,
