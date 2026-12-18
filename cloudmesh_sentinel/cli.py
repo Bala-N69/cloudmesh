@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 PUBLIC_MEMBERS = {"allUsers", "allAuthenticatedUsers"}
-ADMIN_PORTS = {"22", "3389"}
+SENSITIVE_TCP_PORTS = {22, 3389, 2375, 5432, 3306, 6379, 27017, 9200, 6443}
 PRIVILEGED_PROJECT_ROLES = {"roles/owner", "roles/editor"}
 SEVERITY_RANK = {"MEDIUM": 1, "HIGH": 2}
 
@@ -74,7 +74,7 @@ def public_firewall_findings(after: dict, address: str) -> list[tuple[str, str, 
                 start, end = int(bounds[0]), int(bounds[-1])
                 if not (1 <= start <= end <= 65535):
                     raise ValueError("Firewall allow.ports contains an invalid TCP port or range")
-                if any(start <= int(port) <= end for port in ADMIN_PORTS):
+                if any(start <= port <= end for port in SENSITIVE_TCP_PORTS):
                     allows_admin = True
     severity = "HIGH" if allows_admin else "MEDIUM"
     return [(severity, address, f"Firewall allows traffic from {source}.")

@@ -1,5 +1,14 @@
 # GCP Terraform plan lab
 
+Public ingress to selected management and datastore TCP ports now receives a
+HIGH review finding, including ports 2375, 3306, 5432, 6379, 27017, 9200,
+and 6443 alongside SSH/RDP. Port ranges are checked too. Other public ingress
+remains MEDIUM unless another rule raises it. Try
+`examples/gcp-database-firewall-risk-plan.json` with `--fail-on high`.
+This is a static firewall-plan signal: target tags, priorities, routing, and
+whether a service listens on the port are not resolved. The list is focused,
+not exhaustive, and does not imply nonlisted ports are safe.
+
 Malformed Terraform plan structure now fails with an actionable input error:
 `resource_changes` must be a list of objects, each `change` must be an object,
 and a supplied resource `type` must be a string. Single and batch scans produce

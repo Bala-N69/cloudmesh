@@ -1,0 +1,9 @@
+{
+  "resource_changes": [{
+    "type": "google_compute_firewall", "address": "google_compute_firewall.public_postgres",
+    "change": {"actions": ["create"], "after": {
+      "direction": "INGRESS", "source_ranges": ["0.0.0.0/0"],
+      "allow": [{"protocol": "tcp", "ports": ["5432"]}]
+    }}
+  }]
+}
