@@ -1,0 +1,4 @@
+{
+  "kind": "ClusterRole", "metadata": {"name": "broad-api-endpoints"},
+  "rules": [{"nonResourceURLs": ["/*"], "verbs": ["get"]}]
+}

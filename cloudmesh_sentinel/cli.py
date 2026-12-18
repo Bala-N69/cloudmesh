@@ -375,6 +375,17 @@ def scan_kubernetes_rbac(resource, address):
             if not isinstance(verbs, list) or not verbs or not all(isinstance(verb, str) for verb in verbs):
                 raise ValueError("RBAC verbs must be a nonempty list of strings")
             resources = rule.get("resources") or []
+            urls = rule.get("nonResourceURLs") or []
+            if any(not url.startswith("/") and url != "*" or
+                   ("*" in url and not url.endswith("*")) or url.count("*") > 1
+                   for url in urls):
+                raise ValueError("RBAC nonResourceURLs must be absolute paths with an optional suffix wildcard")
+            if kind == "ClusterRole" and urls and any(verb in {"get", "post", "put", "patch", "delete", "*"}
+                                                       for verb in verbs):
+                if any(url in {"*", "/*"} for url in urls):
+                    findings.append(("HIGH", address, f"RBAC rule {index} grants access to all non-resource URLs; review API endpoint scope."))
+                elif any(url.endswith("*") for url in urls):
+                    findings.append(("MEDIUM", address, f"RBAC rule {index} grants a non-resource URL prefix wildcard; review API endpoint scope."))
             wildcard_verbs = "*" in verbs
             wildcard_resources = "*" in resources
             api_groups = rule.get("apiGroups") or []
