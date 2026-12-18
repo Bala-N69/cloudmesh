@@ -115,6 +115,8 @@ NaN/Infinity, with exit code 2 and no partial report. This applies to single
 inputs, batch manifests and inputs, and embedded IAM policy JSON. Ordinary
 finite decimals retain Python float precision; this is not arbitrary-precision
 numeric validation.
+Malformed Terraform resource and change objects also fail the entire scan
+instead of yielding a partial report or an opaque attribute error.
 
 - Public IPv4/IPv6 ingress firewall rules, including SSH/RDP port ranges and unrestricted TCP
 - Compute instances with public IPv4 or IPv6 access configuration
@@ -130,6 +132,7 @@ numeric validation.
 - Public principals and broad service-account roles inside full GCP IAM policies
 - Creation or replacement of GCP service-account keys
 - Kubernetes container privilege settings, host access, and hardening gaps
+- Explicitly projected Kubernetes service-account tokens, including when automatic mounting is disabled
 - Optional Kubernetes resource-budget audit for missing CPU, memory, or ephemeral-storage requests and limits
 - Kubernetes containers using implicit or `latest` image tags that can drift between pulls
 - Kubernetes containers binding host ports, including init and ephemeral containers
