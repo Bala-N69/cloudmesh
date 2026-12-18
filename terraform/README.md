@@ -1,5 +1,14 @@
 # GCP Terraform plan lab
 
+The scanner now reviews explicit Cloud Storage ACL resources as well as IAM.
+It flags `allUsers`, `allAuthenticatedUsers`, and public predefined ACLs in
+bucket, object, and default-object ACL plans. Try the synthetic
+`examples/gcp-public-acl-risk-plan.json` with `--fail-on high`.
+Cloud Storage ACL and IAM grants are separate; enabling uniform bucket-level
+access disables ACL evaluation. This is a static plan review and cannot
+resolve organization policy or final effective access. See
+[Google Cloud Storage ACLs](https://docs.cloud.google.com/storage/docs/access-control/lists).
+
 Malformed Terraform plan structure now fails with an actionable input error:
 `resource_changes` must be a list of objects, each `change` must be an object,
 and a supplied resource `type` must be a string. Single and batch scans produce

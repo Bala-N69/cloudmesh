@@ -125,6 +125,7 @@ instead of yielding a partial report or an opaque attribute error.
 - Cloud SQL instances with explicitly disabled automated backups
 - Cloud SQL instances with explicitly disabled API-level deletion protection
 - Public Google Cloud Storage IAM access
+- Public Cloud Storage bucket, object, or default-object ACL grants
 - Cloud Storage buckets without uniform bucket-level access
 - Cloud Storage buckets relaxing public access prevention or explicitly disabling soft delete
 - Service accounts assigned broad project roles such as Owner or Editor

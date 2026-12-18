@@ -200,6 +200,37 @@ def scan_plan(plan: dict) -> list[tuple[str, str, str]]:
                     ("HIGH", address, "Cloud Storage access is public.")
                 )
 
+        acl_list_types = {"google_storage_bucket_acl", "google_storage_object_acl",
+                          "google_storage_default_object_acl"}
+        acl_entry_types = {"google_storage_bucket_access_control",
+                           "google_storage_object_access_control",
+                           "google_storage_default_object_access_control"}
+        if resource_type in acl_list_types | acl_entry_types:
+            role_entities = after.get("role_entity")
+            if role_entities is not None and (not isinstance(role_entities, list) or
+                                              not all(isinstance(item, str) and ":" in item
+                                                      for item in role_entities)):
+                raise ValueError("Cloud Storage ACL role_entity must be a list of ROLE:entity strings")
+            entity = after.get("entity")
+            if entity is not None and not isinstance(entity, str):
+                raise ValueError("Cloud Storage ACL entity must be a string")
+            predefined = after.get("predefined_acl")
+            if predefined is not None and not isinstance(predefined, str):
+                raise ValueError("Cloud Storage predefined_acl must be a string")
+            default_acl = after.get("default_acl")
+            if default_acl is not None and not isinstance(default_acl, str):
+                raise ValueError("Cloud Storage default_acl must be a string")
+            public_entities = set()
+            for role_entity in role_entities or []:
+                public_entities.add(role_entity.split(":", 1)[1])
+            if entity is not None:
+                public_entities.add(entity)
+            public_predefined = any(value in {"publicRead", "publicReadWrite", "authenticatedRead"}
+                                    for value in (predefined, default_acl))
+            if PUBLIC_MEMBERS.intersection(public_entities) or public_predefined:
+                findings.append(("HIGH", address,
+                                 "Cloud Storage ACL grants public or all-authenticated-user access; review effective bucket policy."))
+
         if resource_type in {
             "google_project_iam_member",
             "google_project_iam_binding",
