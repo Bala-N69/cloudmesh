@@ -9,6 +9,13 @@ This is a static firewall-plan signal: target tags, priorities, routing, and
 whether a service listens on the port are not resolved. The list is focused,
 not exhaustive, and does not imply nonlisted ports are safe.
 
+Malformed Terraform plan structure now fails with an actionable input error:
+`resource_changes` must be a list of objects, each `change` must be an object,
+and a supplied resource `type` must be a string. Single and batch scans produce
+no partial report when a later resource is malformed. Missing optional fields
+remain supported for the bundled synthetic examples. This is structural input
+validation, not a complete Terraform plan schema validator.
+
 GKE authorized control-plane networks are checked per configuration. An
 explicit `0.0.0.0/0`, or multiple IPv4 CIDRs that together cover the same
 range, produces one HIGH finding per cluster. Separate configurations are not
