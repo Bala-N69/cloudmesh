@@ -1,0 +1,8 @@
+{
+  "resource_changes": [
+    {"type": "google_storage_bucket_acl", "address": "google_storage_bucket_acl.public",
+     "change": {"actions": ["create"], "after": {"predefined_acl": "publicReadWrite"}}},
+    {"type": "google_storage_object_access_control", "address": "google_storage_object_access_control.public",
+     "change": {"actions": ["create"], "after": {"entity": "allUsers", "role": "READER"}}}
+  ]
+}

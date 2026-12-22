@@ -200,6 +200,37 @@ def scan_plan(plan: dict) -> list[tuple[str, str, str]]:
                     ("HIGH", address, "Cloud Storage access is public.")
                 )
 
+        acl_list_types = {"google_storage_bucket_acl", "google_storage_object_acl",
+                          "google_storage_default_object_acl"}
+        acl_entry_types = {"google_storage_bucket_access_control",
+                           "google_storage_object_access_control",
+                           "google_storage_default_object_access_control"}
+        if resource_type in acl_list_types | acl_entry_types:
+            role_entities = after.get("role_entity")
+            if role_entities is not None and (not isinstance(role_entities, list) or
+                                              not all(isinstance(item, str) and ":" in item
+                                                      for item in role_entities)):
+                raise ValueError("Cloud Storage ACL role_entity must be a list of ROLE:entity strings")
+            entity = after.get("entity")
+            if entity is not None and not isinstance(entity, str):
+                raise ValueError("Cloud Storage ACL entity must be a string")
+            predefined = after.get("predefined_acl")
+            if predefined is not None and not isinstance(predefined, str):
+                raise ValueError("Cloud Storage predefined_acl must be a string")
+            default_acl = after.get("default_acl")
+            if default_acl is not None and not isinstance(default_acl, str):
+                raise ValueError("Cloud Storage default_acl must be a string")
+            public_entities = set()
+            for role_entity in role_entities or []:
+                public_entities.add(role_entity.split(":", 1)[1])
+            if entity is not None:
+                public_entities.add(entity)
+            public_predefined = any(value in {"publicRead", "publicReadWrite", "authenticatedRead"}
+                                    for value in (predefined, default_acl))
+            if PUBLIC_MEMBERS.intersection(public_entities) or public_predefined:
+                findings.append(("HIGH", address,
+                                 "Cloud Storage ACL grants public or all-authenticated-user access; review effective bucket policy."))
+
         if resource_type in {
             "google_project_iam_member",
             "google_project_iam_binding",
@@ -448,6 +479,30 @@ def scan_kubernetes_rbac(resource, address):
     return findings
 
 
+def validate_label_selector(selector, field):
+    """Reject malformed selectors that could make a risky peer look narrow."""
+    if not isinstance(selector, dict) or set(selector) - {"matchLabels", "matchExpressions"}:
+        raise ValueError(f"{field} must be a label selector object")
+    labels = selector.get("matchLabels", {})
+    if not isinstance(labels, dict) or any(not isinstance(key, str) or not key or
+                                           not isinstance(value, str) for key, value in labels.items()):
+        raise ValueError(f"{field}.matchLabels must map nonempty keys to strings")
+    expressions = selector.get("matchExpressions", [])
+    if not isinstance(expressions, list):
+        raise ValueError(f"{field}.matchExpressions must be a list")
+    for expression in expressions:
+        if not isinstance(expression, dict) or set(expression) - {"key", "operator", "values"}:
+            raise ValueError(f"{field}.matchExpressions entries must be objects")
+        operator = expression.get("operator")
+        values = expression.get("values", [])
+        if (not isinstance(expression.get("key"), str) or not expression["key"] or
+                not isinstance(operator, str) or operator not in {"In", "NotIn", "Exists", "DoesNotExist"} or
+                not isinstance(values, list) or not all(isinstance(item, str) for item in values) or
+                (operator in {"In", "NotIn"} and not values) or
+                (operator in {"Exists", "DoesNotExist"} and values)):
+            raise ValueError(f"{field}.matchExpressions has invalid key, operator, or values")
+
+
 def scan_kubernetes(document, check_resource_budgets=False):
     """Inspect Linux workloads, Services, NetworkPolicies, and RBAC offline."""
     findings = []
@@ -484,8 +539,8 @@ def scan_kubernetes(document, check_resource_budgets=False):
             if not isinstance(spec, dict):
                 raise ValueError("NetworkPolicy spec must be an object")
             selector = spec.get("podSelector")
-            if selector is not None and not isinstance(selector, dict):
-                raise ValueError("NetworkPolicy podSelector must be an object")
+            if selector is not None:
+                validate_label_selector(selector, "NetworkPolicy podSelector")
             policy_types = spec.get("policyTypes")
             if policy_types is not None and (not isinstance(policy_types, list) or not policy_types
                                              or any(not isinstance(value, str)
@@ -521,8 +576,8 @@ def scan_kubernetes(document, check_resource_budgets=False):
                         namespace_selector = peer.get("namespaceSelector")
                         for selector_name, selector_value in (("podSelector", pod_selector),
                                                               ("namespaceSelector", namespace_selector)):
-                            if selector_value is not None and not isinstance(selector_value, dict):
-                                raise ValueError(f"NetworkPolicy {selector_name} must be an object")
+                            if selector_value is not None:
+                                validate_label_selector(selector_value, f"NetworkPolicy {selector_name}")
                         if not peer:
                             broad_selectors.append("all pods in all namespaces")
                         elif namespace_selector == {}:
