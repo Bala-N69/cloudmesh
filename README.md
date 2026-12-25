@@ -143,6 +143,7 @@ instead of yielding a partial report or an opaque attribute error.
 - Kubernetes NetworkPolicy peers with empty selectors that broaden pod or namespace scope
 - Fail-closed validation for malformed NetworkPolicy label selectors
 - Kubernetes RBAC wildcard grants, Secrets reads, privilege-delegating and impersonation verbs, and anonymous or cluster-admin bindings
+- Kubernetes ClusterRole grants spanning all non-resource API URLs or wildcard URL prefixes
 - GKE control-plane allowlists that cover every IPv4 address, including combined CIDRs
 - Resources scheduled for deletion
 - Resources scheduled for replacement
