@@ -1,5 +1,25 @@
 # GCP Terraform plan lab
 
+## Planned values unknown until apply
+
+Terraform plan JSON can mark values in `change.after_unknown` that cannot be
+resolved until apply. Sentinel now emits one MEDIUM review finding per resource
+when selected security-relevant fields are unknown: firewall sources and allow
+rules, VM public-IP configurations, bucket access protections, SQL networking
+and recovery settings, and GKE control-plane allowlists. It reports only field
+paths, never unknown or sensitive values. Try:
+
+```bash
+python3 cloudmesh_sentinel/cli.py examples/gcp-unknown-risk-plan.json --fail-on medium
+```
+
+The synthetic plan produces two MEDIUM findings and exits 1. A finding means
+the plan does not establish whether the eventual value is safe or unsafe; it is
+not a confirmed exposure. Known risk findings still appear independently.
+This covers a focused field allowlist, not all provider attributes, and does
+not resolve values or create infrastructure. See [Terraform's JSON change
+representation](https://developer.hashicorp.com/terraform/internals/json-format).
+
 Public ingress to selected management and datastore TCP ports now receives a
 HIGH review finding, including ports 2375, 3306, 5432, 6379, 27017, 9200,
 and 6443 alongside SSH/RDP. Port ranges are checked too. Other public ingress
