@@ -119,6 +119,7 @@ Malformed Terraform resource and change objects also fail the entire scan
 instead of yielding a partial report or an opaque attribute error.
 
 - Public IPv4/IPv6 ingress firewall rules, including SSH/RDP port ranges and unrestricted TCP
+- Security-relevant GCP plan fields marked unknown until apply, reported for review rather than as confirmed exposure
 - HIGH review for public ingress to selected management and datastore TCP ports
 - Compute instances with public IPv4 or IPv6 access configuration
 - Cloud SQL instances that permit public IPv4 addresses

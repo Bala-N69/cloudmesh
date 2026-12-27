@@ -13,6 +13,52 @@ SENSITIVE_TCP_PORTS = {22, 3389, 2375, 5432, 3306, 6379, 27017, 9200, 6443}
 PRIVILEGED_PROJECT_ROLES = {"roles/owner", "roles/editor"}
 SEVERITY_RANK = {"MEDIUM": 1, "HIGH": 2}
 
+# Only fields where an unknown apply-time value can change a security decision.
+UNKNOWN_SECURITY_FIELDS = {
+    "google_compute_firewall": (("source_ranges",), ("allow",), ("disabled",)),
+    "google_compute_instance": (("network_interface", "*", "access_config"),
+                                ("network_interface", "*", "ipv6_access_config")),
+    "google_storage_bucket": (("uniform_bucket_level_access",),
+                              ("public_access_prevention",), ("soft_delete_policy",)),
+    "google_sql_database_instance": (("settings", "*", "ip_configuration", "*", "ipv4_enabled"),
+                                     ("settings", "*", "ip_configuration", "*", "authorized_networks"),
+                                     ("settings", "*", "backup_configuration"),
+                                     ("settings", "*", "deletion_protection_enabled")),
+    "google_container_cluster": (("master_authorized_networks_config",),),
+}
+
+
+def unknown_security_paths(resource_type, after_unknown):
+    """Summarize known security-relevant unknown paths without exposing values."""
+    if after_unknown is None:
+        return []
+    if not isinstance(after_unknown, dict):
+        raise ValueError("Resource change.after_unknown must be an object or null")
+
+    def marked(node, path, prefix=()):
+        if node is True:
+            return {".".join(prefix or path)}
+        if node is False or node is None or not path:
+            return set()
+        segment, *remaining = path
+        if segment == "*":
+            if not isinstance(node, list):
+                raise ValueError("Resource change.after_unknown nested list is malformed")
+            result = set()
+            for item in node:
+                result.update(marked(item, remaining, prefix))
+            return result
+        if not isinstance(node, dict):
+            raise ValueError("Resource change.after_unknown nested object is malformed")
+        if segment not in node:
+            return set()
+        return marked(node[segment], remaining, (*prefix, segment))
+
+    paths = set()
+    for path in UNKNOWN_SECURITY_FIELDS.get(resource_type, ()):
+        paths.update(marked(after_unknown, path))
+    return sorted(paths)
+
 
 def terminal_text(value):
     """Render untrusted text without terminal controls or direction overrides."""
@@ -145,6 +191,11 @@ def scan_plan(plan: dict) -> list[tuple[str, str, str]]:
             after = {}
         elif not isinstance(after, dict):
             raise ValueError("Resource change.after must be an object or null")
+        unknown_paths = unknown_security_paths(resource_type, change.get("after_unknown"))
+        if unknown_paths:
+            findings.append(("MEDIUM", address,
+                             "Security-relevant planned values are unknown until apply: " +
+                             ", ".join(unknown_paths) + "; review before deployment."))
 
         if resource_type == "google_service_account_key" and "create" in actions:
             findings.append(("HIGH", address, "Service account key will be created; review long-lived credential usage."))

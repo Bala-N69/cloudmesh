@@ -1,0 +1,10 @@
+{
+  "resource_changes": [
+    {"address": "google_compute_firewall.unknown_sources", "type": "google_compute_firewall",
+     "change": {"actions": ["create"], "after": {"allow": [{"protocol": "tcp", "ports": ["443"]}]},
+                "after_unknown": {"source_ranges": true}}},
+    {"address": "google_sql_database_instance.unknown_network", "type": "google_sql_database_instance",
+     "change": {"actions": ["create"], "after": {"settings": [{}]},
+                "after_unknown": {"settings": [{"ip_configuration": [{"ipv4_enabled": true}]}]}}}
+  ]
+}
