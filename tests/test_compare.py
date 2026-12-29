@@ -84,6 +84,31 @@ class TestCompare(unittest.TestCase):
         self.assertEqual(result["files"][0]["summary"], result["summary"])
         self.assertEqual(result["gate"], "fail")
 
+    def test_new_only_gate_preserves_existing_risk_without_blocking(self):
+        self.save(report([HIGH]), report([HIGH, MEDIUM]))
+        current = compare_reports(self.before, self.after, "high")
+        new_only = compare_reports(self.before, self.after, "high", "new")
+        self.assertEqual(current["gate"], "fail")
+        self.assertEqual(new_only["gate"], "pass")
+        self.assertEqual(new_only["summary"]["current_total"], 2)
+        self.assertEqual(new_only["gate_scope"], "new")
+        self.assertIn("new findings", render(new_only, "markdown"))
+
+    def test_new_only_gate_blocks_new_high_duplicate(self):
+        self.save(report([HIGH]), report([HIGH, HIGH]))
+        result = compare_reports(self.before, self.after, "high", "new")
+        self.assertEqual(result["gate"], "fail")
+        self.assertEqual(result["summary"]["new"], 1)
+
+    def test_new_only_cli_exit_code(self):
+        self.save(report([HIGH]), report([HIGH]))
+        command = [sys.executable, "-m", "cloudmesh_sentinel.compare",
+                   str(self.before), str(self.after), "--fail-on", "high",
+                   "--gate-scope", "new", "--format", "json"]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["gate_scope"], "new")
+
     def test_file_summary_includes_clean_files_and_is_sorted(self):
         before = batch([HIGH], "z.json")
         before["files"].append({"source": "a.json", "kind": "terraform", "findings": []})

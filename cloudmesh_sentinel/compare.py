@@ -71,17 +71,20 @@ def expand(findings):
             for _ in range(count)]
 
 
-def compare_reports(before, after, threshold="none"):
+def compare_reports(before, after, threshold="none", gate_scope="current"):
     if threshold not in ("none", "medium", "high"):
         raise ValueError("Unsupported severity threshold")
+    if gate_scope not in ("current", "new"):
+        raise ValueError("Unsupported gate scope")
     before_type, before_scope, old = load_report(before)
     after_type, after_scope, current = load_report(after)
     if before_type != after_type or before_scope != after_scope:
         raise ValueError("Reports must have matching types and batch source/kind sets")
     groups = {"new": expand(current - old), "resolved": expand(old - current),
               "unchanged": expand(old & current)}
+    gate_findings = current if gate_scope == "current" else current - old
     blocked = threshold != "none" and any(
-        SEVERITY_RANK[key[2]] >= SEVERITY_RANK[threshold.upper()] for key in current)
+        SEVERITY_RANK[key[2]] >= SEVERITY_RANK[threshold.upper()] for key in gate_findings)
     # Allocate independent counters per source, then visit each occurrence once.
     by_severity = {level: {**dict.fromkeys(groups, 0), "current_total": 0}
                    for level in ("HIGH", "MEDIUM")}
@@ -101,6 +104,7 @@ def compare_reports(before, after, threshold="none"):
                 by_severity[level]["current_total"] += 1
     files = [by_source[source] for source in sorted(by_source)]
     return {"schema_version": 1, "report_type": "comparison", "fail_on": threshold,
+            "gate_scope": gate_scope,
             "by_severity": by_severity, "files": files,
             "gate": "informational" if threshold == "none" else ("fail" if blocked else "pass"),
             "summary": {**{group: len(items) for group, items in groups.items()},
@@ -111,7 +115,7 @@ def render(result, output):
     if output == "json":
         return json.dumps(result, indent=2)
     lines = ["# CloudMesh Sentinel comparison" if output == "markdown" else "CloudMesh Sentinel comparison",
-             "", f"Gate: {result['gate']} (all current findings; threshold: {result['fail_on']})", "",
+             "", f"Gate: {result['gate']} ({'all current' if result['gate_scope'] == 'current' else 'new'} findings; threshold: {result['fail_on']})", "",
              ", ".join(f"{key}: {value}" for key, value in result["summary"].items())]
     lines += ["", "## Severity summary" if output == "markdown" else "Severity summary"]
     if output == "markdown":
@@ -154,9 +158,11 @@ def main():
     parser.add_argument("after", type=Path)
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
     parser.add_argument("--fail-on", choices=("none", "medium", "high"), default="none")
+    parser.add_argument("--gate-scope", choices=("current", "new"), default="current",
+                        help="Gate all current findings (default) or only findings new since before")
     args = parser.parse_args()
     try:
-        result = compare_reports(args.before, args.after, args.fail_on)
+        result = compare_reports(args.before, args.after, args.fail_on, args.gate_scope)
     except (OSError, ValueError, TypeError) as error:
         print(f"CloudMesh Sentinel: unable to compare reports: {error}", file=sys.stderr)
         return 2
