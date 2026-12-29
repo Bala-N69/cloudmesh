@@ -91,7 +91,9 @@ current HIGH and MEDIUM risks remain, including unchanged findings:
 python3 -m cloudmesh_sentinel.compare before.json after.json --format markdown --fail-on high
 ```
 
-Gates count all current findings, including unchanged risks. See the
+Gates count all current findings, including unchanged risks, by default. Use
+`--gate-scope new` only when you deliberately want to block new findings while
+keeping existing risks visible in the report. See the
 [comparison guide](docs/comparison.md) for a runnable demo and matching limits.
 
 ## Export for security tooling

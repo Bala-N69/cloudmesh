@@ -64,10 +64,20 @@ address, and message; source/kind are empty strings for single reports.
 Comparison reports cannot be used as scan reports for further comparisons.
 
 - Exit 0: informational mode (`--fail-on none`), or below the chosen threshold.
-- Exit 1: any current finding meets `--fail-on high` or `--fail-on medium`.
+- Exit 1: a finding in the selected gate scope meets `--fail-on high` or `--fail-on medium`.
 - Exit 2: unreadable, malformed, inconsistent, or incompatible input; no stdout.
 
-Gates count **all current findings**, not just new ones. Original report gate
+By default, gates count **all current findings**, not just new ones. Use
+`--gate-scope new` to block only findings introduced since the before report:
+
+```bash
+python3 -m cloudmesh_sentinel.compare before.json after.json --fail-on high --gate-scope new
+```
+
+This is useful for preventing new risk while tracking an existing backlog, but
+it intentionally allows unchanged HIGH findings. The comparison still reports
+all current, new, resolved, and unchanged findings, and labels the gate scope.
+For a strict security gate, keep the default `--gate-scope current`. Original report gate
 fields are ignored. Summaries must match findings. Unsupported versions and
 severities, duplicate keys, nonfinite literals, and numeric overflow are rejected.
 Existing scanner and CI gates remain intact.
