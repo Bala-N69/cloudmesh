@@ -41,6 +41,34 @@ class TestBatch(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("3 file(s), 14 finding(s)", result.stdout)
 
+    def test_input_root_accepts_inside_and_rejects_escape(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            allowed = folder / "allowed"
+            allowed.mkdir()
+            (allowed / "safe.json").write_text('{"resource_changes": []}')
+            (folder / "outside.json").write_text('{"resource_changes": []}')
+            manifest = allowed / "batch.json"
+            for name, expected in [("safe.json", 0), ("../outside.json", 2),
+                                   (str(folder / "outside.json"), 2)]:
+                with self.subTest(name=name):
+                    manifest.write_text(json.dumps({"inputs": [{"path": name, "kind": "terraform"}]}))
+                    result = self.run_batch(manifest, "--input-root", str(allowed), "--format", "json")
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    if expected == 2:
+                        self.assertEqual(result.stdout, "")
+                        self.assertIn("outside the input root", result.stderr)
+            (allowed / "link.json").symlink_to(folder / "outside.json")
+            manifest.write_text(json.dumps({"inputs": [{"path": "link.json", "kind": "terraform"}]}))
+            result = self.run_batch(manifest, "--input-root", str(allowed))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("outside the input root", result.stderr)
+
+    def test_input_root_must_exist(self):
+        result = self.run_batch(ROOT / "examples/batch-safe.json", "--input-root", "/nonexistent/cloudmesh-root")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+
     def test_invalid_manifest_shapes(self):
         invalid = [{}, {"inputs": []}, {"inputs": None}, {"inputs": [None]},
                    {"inputs": [{"path": "x", "kind": "yaml"}]},

@@ -80,6 +80,9 @@ The demo combines three files and intentionally exits 1 with findings; the safe
 batch exits 0. Reports keep each finding attached to its source file. Invalid
 input fails the entire batch with exit 2 and no partial report. See the
 [batch guide](docs/batch.md) for manifest format, CI, and Docker usage.
+Use `--input-root examples` to constrain batch inputs to that directory when
+reviewing a manifest you did not write; the default still allows absolute and
+parent-directory paths for trusted manifests.
 
 ## Compare before-and-after reports
 
