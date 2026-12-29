@@ -942,10 +942,15 @@ def markdown_report(findings, threshold: str) -> str:
 
 def scan_file(path: Path, input_kind: str, check_resource_budgets=False):
     """Load and scan one file with the same strict parser used by every CLI."""
-    with path.open(encoding="utf-8") as file:
-        plan = json.load(file, object_pairs_hook=reject_duplicate_keys,
+    if path == Path("-"):
+        plan = json.load(sys.stdin, object_pairs_hook=reject_duplicate_keys,
                          parse_constant=reject_nonfinite_constant,
                          parse_float=parse_finite_float)
+    else:
+        with path.open(encoding="utf-8") as file:
+            plan = json.load(file, object_pairs_hook=reject_duplicate_keys,
+                             parse_constant=reject_nonfinite_constant,
+                             parse_float=parse_finite_float)
     if input_kind == "kubernetes":
         return scan_kubernetes(plan, check_resource_budgets=check_resource_budgets)
     if input_kind != "terraform":
@@ -1001,7 +1006,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Scan Terraform plan or Kubernetes resource JSON for infrastructure risks."
     )
-    parser.add_argument("plan", type=Path, help="Path to Terraform plan or Kubernetes resource JSON")
+    parser.add_argument("plan", type=Path, help="Path to Terraform plan or Kubernetes resource JSON; - reads stdin")
     parser.add_argument("--input-kind", choices=("terraform", "kubernetes"), default="terraform",
                         help="Input format (default: terraform); Kubernetes requires resource JSON")
     parser.add_argument("--format", choices=("text", "json", "markdown", "sarif"), default="text")
@@ -1013,13 +1018,16 @@ def main() -> int:
     args = parser.parse_args()
     if args.source_root is not None and args.format != "sarif":
         parser.error("--source-root requires --format sarif")
+    if args.plan == Path("-") and args.source_root is not None:
+        parser.error("--source-root requires a file path, not stdin")
     if args.check_resource_budgets and args.input_kind != "kubernetes":
         parser.error("--check-resource-budgets requires --input-kind kubernetes")
 
     try:
         findings = scan_file(args.plan, args.input_kind, check_resource_budgets=args.check_resource_budgets)
         if args.format == "sarif":
-            report = sarif_report([(str(args.plan), args.input_kind, findings)], args.fail_on, args.source_root)
+            source = "stdin" if args.plan == Path("-") else str(args.plan)
+            report = sarif_report([(source, args.input_kind, findings)], args.fail_on, args.source_root)
     except (OSError, ValueError, TypeError, AttributeError, KeyError) as error:
         print(f"CloudMesh Sentinel: unable to scan plan: {error}", file=sys.stderr)
         return 2
