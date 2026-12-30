@@ -24,6 +24,17 @@ Review a manifest before using it on your machine. Empty lists, unknown fields,
 invalid kinds, and duplicate resolved paths (including symlink aliases) are
 rejected. Distinct hard links are not deduplicated.
 
+For a manifest from a less-trusted source, pass `--input-root` to reject inputs
+whose resolved path is outside a chosen directory (including `..`, absolute
+paths, and symlinks that escape it):
+
+```bash
+python3 -m cloudmesh_sentinel.batch examples/batch-safe.json --input-root examples --fail-on high
+```
+
+The root must already exist. This is a path guard, not a filesystem sandbox:
+do not run it against a directory that another process can change while the scan runs.
+
 ## Reports and exit codes
 
 ```bash

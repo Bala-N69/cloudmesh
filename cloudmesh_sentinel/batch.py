@@ -8,7 +8,10 @@ from .cli import (SEVERITY_RANK, markdown_cell, markdown_report, sarif_report, t
                   reject_duplicate_keys, reject_nonfinite_constant, parse_finite_float, scan_file)
 
 
-def load_inputs(manifest):
+def load_inputs(manifest, input_root=None):
+    root = Path(input_root).resolve() if input_root is not None else None
+    if root is not None and not root.is_dir():
+        raise ValueError("Batch input root must be an existing directory")
     with manifest.open(encoding="utf-8") as stream:
         document = json.load(stream, object_pairs_hook=reject_duplicate_keys,
                              parse_constant=reject_nonfinite_constant,
@@ -28,6 +31,11 @@ def load_inputs(manifest):
         if kind not in ("terraform", "kubernetes"):
             raise ValueError("Batch kind must be terraform or kubernetes")
         path = (manifest.parent / source).resolve()
+        if root is not None:
+            try:
+                path.relative_to(root)
+            except ValueError:
+                raise ValueError(f"Batch input {source!r} is outside the input root") from None
         if path in seen:
             raise ValueError("Batch manifest contains a duplicate input path")
         seen.add(path)
@@ -35,9 +43,9 @@ def load_inputs(manifest):
     return result
 
 
-def scan_batch(manifest, check_resource_budgets=False):
+def scan_batch(manifest, check_resource_budgets=False, input_root=None):
     reports = []
-    for source, kind, path in load_inputs(manifest):
+    for source, kind, path in load_inputs(manifest, input_root=input_root):
         try:
             findings = scan_file(path, kind, check_resource_budgets=check_resource_budgets)
         except (OSError, ValueError, TypeError, AttributeError, KeyError) as error:
@@ -51,6 +59,8 @@ def main():
     parser.add_argument("manifest", type=Path, help="JSON manifest listing input paths and kinds")
     parser.add_argument("--format", choices=("text", "json", "markdown", "sarif"), default="text")
     parser.add_argument("--source-root", type=Path, help="Emit SARIF paths relative to this directory")
+    parser.add_argument("--input-root", type=Path,
+                        help="Reject batch input paths resolving outside this directory")
     parser.add_argument("--fail-on", choices=("none", "medium", "high"), default="none")
     parser.add_argument("--check-resource-budgets", action="store_true",
                         help="Review explicit budgets in Kubernetes inputs only")
@@ -58,7 +68,8 @@ def main():
     if args.source_root is not None and args.format != "sarif":
         parser.error("--source-root requires --format sarif")
     try:
-        reports = scan_batch(args.manifest, check_resource_budgets=args.check_resource_budgets)
+        reports = scan_batch(args.manifest, check_resource_budgets=args.check_resource_budgets,
+                             input_root=args.input_root)
         if args.format == "sarif":
             sarif_inputs = [(str(args.manifest.parent / source), kind, findings)
                             for source, kind, findings in reports]
