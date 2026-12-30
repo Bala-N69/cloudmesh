@@ -49,6 +49,9 @@ cd cloudmesh
 # Find three HIGH findings in a synthetic Terraform plan.
 python3 cloudmesh_sentinel/cli.py examples/demo-plan.json
 
+# Pipe a plan through stdin (use - instead of a file path).
+cat examples/demo-plan.json | python3 cloudmesh_sentinel/cli.py - --fail-on high
+
 # Inspect a Kubernetes workload with unsafe settings.
 python3 cloudmesh_sentinel/cli.py examples/kubernetes-risky.json --input-kind kubernetes
 
